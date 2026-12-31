@@ -110,7 +110,16 @@ def putText(field, text: str) -> bool:
 		from gi.repository import Atspi
 		from linuxPlatform.atspi import client
 
-		client.call(field.node, Atspi.EditableText.set_text_contents, text)
-	except Exception:
+		done = client.call(field.node, Atspi.EditableText.set_text_contents, text)
+	except Exception as failure:
+		_note(f"the field did not take its text: {failure!r}")
 		return False
+	if not done:
+		_note("the field does not say that it took its text")
 	return True
+
+
+def _note(message: str) -> None:
+	from logHandler import log
+
+	log.debug(f"jawsMigrator: {message}")

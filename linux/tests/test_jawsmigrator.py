@@ -12,6 +12,7 @@ import json
 import os
 import re
 import subprocess
+import textwrap
 import time
 import zipfile
 from pathlib import Path
@@ -146,13 +147,14 @@ class Person(Session):
 		harness.stopRunningCopy()
 		self.restarted = True
 
-	def finish(self, *, allowed=()):
+	def finish(self, *, allowed=(), last=True):
+		"""End this Linda. Not the last one of a test: what was not as it should be is told by the next, at its end."""
 		self.notes()
 		if getattr(self, "restarted", False):
 			self.nvda.assertClean(logNames=("nvda-old.log", "nvda.log"))
 		else:
 			self.end(allowed=allowed)
-		assert not self.wrong, "\n".join(["What was not as it should be:", *self.wrong])
+		assert not (last and self.wrong), "\n".join(["What was not as it should be:", *self.wrong])
 
 	def notes(self):
 		"""What the assistant wrote into Linda's log."""
@@ -187,6 +189,8 @@ def start(desktop, tmp_path):
 		if config is None:
 			config = configFolder(tmp_path / f"config{len(sessions)}", files=state() if files is None else files, more=DESKTOP + more, addons=addons)
 		sessions.append(Person(desktop, tmp_path, config, **options))
+		if isinstance(config, Person):
+			sessions[-1].wrong[:0] = config.wrong
 		return sessions[-1]
 	yield make
 	for session in sessions:
@@ -259,8 +263,7 @@ NAMES = """
 	def labels(window):
 		for child in window.GetChildren():
 			if isinstance(child, wx.StaticText) and child.IsShownOnScreen():
-				control = getattr(child, "_lindaControl", lambda: "no control")()
-				result.append([child.GetLabelText()[:40], type(control).__name__, type(control.GetParent()).__name__ if isinstance(control, wx.Window) else str(control)])
+				result.append([child.GetLabelText()[:40], type(child.GetNextSibling()).__name__])
 			labels(child)
 	for window in wx.GetTopLevelWindows():
 		if window.IsShown():
@@ -382,7 +385,7 @@ def test_fromAFolder(start, tmp_path):
 	person.check(any(name in text for name in SHELLEY), "the report does not have the voice")
 	names = re.findall(r".{0,40}NVDA(?! on Windows).{0,40}", text)
 	person.check(not names, f"the report speaks of NVDA: {names[:8]}")
-	person.finish()
+	person.finish(last=False)
 
 	# Linda started again, with what came over.
 	person = start(person)
@@ -408,7 +411,7 @@ def test_fromAFolder(start, tmp_path):
 	person.do("Tab")
 	person.do("Tab")
 	person.do("Escape", wait=2)
-	person.finish()
+	person.finish(last=False)
 
 	# Back to Linda as it was.
 	person = start(person)
@@ -420,7 +423,7 @@ def test_fromAFolder(start, tmp_path):
 	person.do("alt+y", timeout=60, first="restored", wait=3)
 	print(person.window())
 	person.do("Escape", wait=2)
-	person.finish()
+	person.finish(last=False)
 	person = start(person)
 	facts = person.run("import synthDriverHandler, config\nresult = [synthDriverHandler.getSynth().name, config.conf['keyboard']['speakTypedCharacters'], config.conf['keyboard']['speakTypedWords']]")
 	print("After the restore:", facts)
@@ -446,7 +449,7 @@ def test_fromAZip(start, tmp_path):
 	migrate(person, tour=False, profile=True)
 	person.do("alt+c", wait=3)
 	person.check(before == path.read_bytes(), "the zip file was changed")
-	person.finish()
+	person.finish(last=False)
 	print((person.settings / "nvda.ini").read_text(encoding="utf-8"))
 	for path in sorted((person.settings / "profiles").glob("*.ini")):
 		print(path.name, path.read_text(encoding="utf-8"), sep="\n")
@@ -500,7 +503,7 @@ def test_withClassicSpeech(start, tmp_path, desktop):
 	chooseFile(person, "alt+f", folder)
 	migrate(person, tour=False, classicSpeech=True)
 	person.restart("alt+l")
-	person.finish()
+	person.finish(last=False)
 	schemes = person.settings / "ClassicSpeech" / "Schemes"
 	print(*sorted(str(path.relative_to(schemes.parent)) for path in schemes.parent.rglob("*") if path.is_file()), sep="\n")
 	for path in schemes.rglob("scheme.json"):
@@ -675,7 +678,7 @@ def test_screenShade(start):
 	person.layer("control+F11", first="Warning", wait=2)
 	person.do("alt+y", first="Screen curtain on", wait=2)
 	person.check(person.run(isOn) == [True, True], person.run(isOn))
-	person.finish()
+	person.finish(last=False)
 	person = start(person)
 	person.after(0, "Linda started with the curtain on", "Screen curtain on", timeout=20)
 	person.layer("Print", first="Screen curtain off", wait=2)
@@ -990,7 +993,38 @@ def suggestions(person, desktop, browser):
 	person.do("Return", first="LISBON", wait=2)
 	person.do("Insert+Up", first="LISBON")
 	person.do("control+z", first="undone", wait=2)
-	person.do("Insert+Up", first="241 w pine st")
+	person.check("lisbon" not in person.do("Insert+Up", first="241 w pine st"), "the field still holds the address")
+	for number in range(3):
+		print(*person.run(f"way = {number}\n" + textwrap.dedent(WAYS)), sep="\n   ")
+
+
+WAYS = """
+	import api, time
+	from gi.repository import Atspi
+	from linuxPlatform import inputHook
+	from linuxPlatform.atspi import client, handler
+	field, c = api.getFocusObject(), handler.client()
+	node = field.node
+	result = [["way", way], [field.name, sorted(field.atspiInterfaces), sorted(field.atspiStates), c.text(node), c.caretOffset(node)]]
+	def look(what, answer):
+		seen = [answer]
+		for wait in (0, 0.1, 0.3, 0.6, 1):
+			time.sleep(wait)
+			seen.append(c.text(node))
+		result.append([what, seen])
+	new = f"241 w way {way}"
+	try:
+		if way == 0:
+			look("contents", client.call(node, Atspi.EditableText.set_text_contents, new))
+		elif way == 1:
+			look("delete", c.deleteText(node, 0, len(c.text(node))))
+			look("insert", c.insertText(node, 0, new))
+		else:
+			look("select", client.call(node, Atspi.Text.add_selection, 0, len(c.text(node))))
+			look("type", inputHook.sendChars(new))
+	except Exception as failure:
+		result.append(repr(failure))
+"""
 
 
 def firefox(desktop, page):

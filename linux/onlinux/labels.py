@@ -35,19 +35,21 @@ def name(window) -> None:
 		from linuxPlatform import ownGui
 
 		if window:
-			for label, control in _pairs(window):
+			pairs = _pairs(window)
+			for label, control in pairs:
 				ownGui._labelControl(label, control)
-			_repair(ownGui, window)
+			_repair(ownGui, window, pairs)
 	except Exception:
 		_failure()
 
 
-def _repair(ownGui, window) -> None:
+def _repair(ownGui, window, pairs) -> None:
 	"""What Linda does in its own windows (``ownGui._repairLabels``), but for a box of text to read: Linda names each one after
 	the group around it, as its own have no label. The assistant's have one, so that is the name."""
 	import wx
 
 	gtk, waiting, texts, named = ownGui._gtkCalls(), [window], [], set()
+	controls = {ownGui._widget(label): control for label, control in pairs}
 	while waiting:
 		for child in waiting.pop().GetChildren():
 			waiting.append(child)
@@ -56,7 +58,7 @@ def _repair(ownGui, window) -> None:
 			if not isinstance(child, wx.StaticText) or not gtk.isLabel(ownGui._widget(child)):
 				continue
 			label = ownGui._widget(child)
-			control = getattr(child, "_lindaControl", lambda: None)()
+			control = controls.get(label)
 			if control:
 				inner = gtk.control(ownGui._widget(control))
 				gtk.setMnemonicWidget(label, inner)
@@ -75,16 +77,20 @@ def _repair(ownGui, window) -> None:
 
 
 def _pairs(window) -> list:
-	"""Each label with an access key, and the control made after it, that are not paired yet. Otherwise the key goes to
-	the frame around a list or a box of several lines, where the arrow keys do nothing."""
+	"""Each label with an access key, and the control it is for, which was made after it. Otherwise the key goes to the
+	frame around a list or a box of several lines, where the arrow keys do nothing.
+
+	They are looked for each time. What Linda notes on a label is lost where wxPython makes a new object for the same label,
+	as it does inside the group around each step.
+	"""
 	import wx
 
 	found, waiting = [], [window]
 	while waiting:
 		for child in waiting.pop().GetChildren():
 			waiting.append(child)
-			if isinstance(child, wx.StaticText) and "&" in child.GetLabel().replace("&&", "") and not hasattr(child, "_lindaControl"):
-				control = child.GetNextSibling()
+			if isinstance(child, wx.StaticText) and "&" in child.GetLabel().replace("&&", ""):
+				control = getattr(child, "_lindaControl", lambda: None)() or child.GetNextSibling()
 				if control is not None and not isinstance(control, (wx.StaticText, wx.StaticBox, wx.StaticLine)):
 					found.append((child, control))
 	return found
