@@ -164,7 +164,7 @@ BlockQuotation=0|0|0
 	"Settings/enu/Explorer Parts.jcf": "[options]\nTypingEcho=1\n",
 	"Settings/enu/Default.jdf": f".{WORD}.{SAID_AS}.*.*.*.0.0.\n",
 	"Settings/enu/eloq.sbl": f"[0x409]\nsymbol1=! 11000000 exclaim!\nsymbol2=# 11111101 {NUMBER_SIGN}\n",
-	"Settings/enu/Default.JKM": "[Common Keys]\nControl+Shift+K=SayWindowTitle\nJAWSKey+Shift+F12=SaySystemTime\nControl+Shift+J=MyOwnScript\n",
+	"Settings/enu/Default.JKM": "[Common Keys]\nControl+Shift+K=SayWindowTitle\nJAWSKey+Shift+F12=SaySystemTime\nControl+Shift+F9=SaySystemTime\nControl+Shift+J=MyOwnScript\n",
 	"Settings/enu/Default.jss": 'Include "hjconst.jsh"\nScript MyOwnScript ()\nSayString ("mine")\nEndScript\n',
 	"Settings/VoiceProfiles/Eloquence.VPF": "[ENU-Global]\nRate=95\nVoiceName=Shelly\n",
 	"Transient-Session/enu/passing.txt": "not a setting\n",

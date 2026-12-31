@@ -188,6 +188,22 @@ def openAssistant(person, *, offer=True):
 	return person.do("m", first="Where your JAWS settings are", timeout=40, wait=2)
 
 
+FILE_WINDOW = """
+	import gi
+	gi.require_version("Gtk", "3.0")
+	from gi.repository import Gtk
+	result = []
+	for window in Gtk.Window.list_toplevels():
+		if window.get_visible():
+			row = [type(window).__name__, window.get_title()]
+			if isinstance(window, Gtk.FileChooser):
+				button, focus = window.get_default_widget(), window.get_focus()
+				row += [button and button.get_label(), button and button.get_sensitive(), type(focus).__name__, focus.get_text() if isinstance(focus, Gtk.Entry) else None]
+				row += [window.get_uris(), window.get_current_folder(), window.get_action().value_nick]
+			result.append(row)
+"""
+
+
 def chooseFile(person, key, path):
 	"""In the file dialog that key opens: type the path as a whole, and Enter."""
 	person.do(key, wait=2)
@@ -195,14 +211,17 @@ def chooseFile(person, key, path):
 	person.do("control+a", wait=0.3)
 	person.type(str(path))
 	time.sleep(1)
+	print(person.run(FILE_WINDOW))
 	mark = person.mark()
 	for _ in range(5):
 		# While GTK's list of suggestions is open, Enter only closes that. A folder brings the list of what is in it.
 		person.do("Return", wait=2)
-		print("The window:", person.window())
+		print("The window:", person.window(), person.run(FILE_WINDOW))
 		if not (person.window()[0] or "").startswith("Choose the "):
 			break
 	else:
+		person.do("alt+o", wait=2)
+		print("The window:", person.window(), person.run(FILE_WINDOW))
 		pytest.fail(f"the file dialog did not close: {person.window()}")
 	return person.after(mark, "What was found there", "Found", timeout=30, wait=1.5)
 
@@ -254,12 +273,15 @@ def report(person):
 	return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", path.read_text(encoding="utf-8")))
 
 
+VOICE = "import synthDriverHandler\nd = synthDriverHandler.getSynth()\nresult = [d.name, d.availableVoices[d.voice].displayName, d.rate, d.pitch]"
+
+
 def inEffect(person, *, voice=True):
 	"""What the made-up JAWS had, tried with keys in the fixture window."""
 	for name in ("speech", "keyboard", "documentFormatting", "virtualBuffers"):
 		print(name, person.run(f"import config\nresult = config.conf[{name!r}].dict()"))
 	if voice:
-		facts = person.run("import synthDriverHandler\nd = synthDriverHandler.getSynth()\nresult = [d.name, d.availableVoices[d.voice].displayName, d.rate, d.pitch]")
+		facts = person.run(VOICE)
 		print("The voice:", facts)
 		person.check(facts[0] == "openevv" and any(name in facts[1] for name in SHELLEY), f"JAWS's Eloquence Shelly is not Linda's: {facts}")
 	person.do("alt+n", first="Name")
@@ -272,8 +294,11 @@ def inEffect(person, *, voice=True):
 	person.type("5 # 6")
 	person.do("Insert+Up", first=(madeUpJaws.SAID_AS, "5", madeUpJaws.NUMBER_SIGN, "6"))
 	person.do("control+shift+k", first="Fixture window")
+	said = person.do("control+shift+F9")
+	person.check(re.search(r"\d+:\d\d", said), f"Control+Shift+F9 does not say the time: {said}")
+	# Linda has a command of its own on this one, and keeps it unless the person says otherwise.
 	said = person.do("Insert+shift+F12")
-	person.check(re.search(r"\d+:\d\d", said), f"JAWSKey+Shift+F12 does not say the time: {said}")
+	person.check(not re.search(r"\d+:\d\d", said), f"JAWSKey+Shift+F12 was taken from Linda: {said}")
 
 
 def test_firstStart(start):
@@ -369,18 +394,31 @@ def test_fromAZip(start, tmp_path):
 	path = tmp_path / "jaws.zip"
 	madeUpJaws.writeZip(str(path))
 	before = path.read_bytes()
-	person = start()
+	person = start(more="[speech]\nsynth = openevv\n[[openevv]]\nrate = 70\npitch = 40\n")
+	mine = person.run(VOICE)
+	print("The voice before:", mine)
 	openAssistant(person)
 	chooseFile(person, "alt+z", path)
 	migrate(person, tour=False, profile=True)
 	person.do("alt+c", wait=3)
 	person.check(before == path.read_bytes(), "the zip file was changed")
 	person.finish()
+	print((person.settings / "nvda.ini").read_text(encoding="utf-8"))
+	for path in sorted((person.settings / "profiles").glob("*.ini")):
+		print(path.name, path.read_text(encoding="utf-8"), sep="\n")
 	person = start(person)
-	print(person.run("import config\nresult = [profile.name for profile in config.conf.profiles]"))
+	# The assistant turns the profile on two seconds after the start.
+	for _ in range(20):
+		names = person.run("import config\nresult = [profile.name for profile in config.conf.profiles]")
+		if len(names) > 1:
+			break
+		time.sleep(0.5)
+	person.check(names == [None, "JAWS settings"], f"the profile is not on: {names}")
 	inEffect(person)
-	person.layer("p", first="off", wait=2)
-	person.layer("p", first="on", wait=2)
+	person.layer("p", first="off", wait=3)
+	person.check(person.run(VOICE) == mine, f"the normal voice has changed: {person.run(VOICE)}")
+	person.layer("p", first="on", wait=3)
+	person.check(person.run(VOICE) != mine, "the profile does not bring its voice back")
 	person.finish()
 
 
@@ -453,6 +491,8 @@ def test_withClassicSpeech(start, tmp_path, desktop):
 	person.do("Escape")
 	person.layer("a", first="Copying all JAWS sounds", wait=3)
 	person.do("Return", wait=1)
+	person.layer("m", first="Where your JAWS settings are", timeout=40, wait=2)
+	person.do("Escape", wait=2)
 	person.finish()
 
 
@@ -640,7 +680,8 @@ def test_remoteAccess(start):
 		subprocess.run(["xclip", "-selection", "clipboard"], input=b"something else", check=True)
 		person.layer("control+t", first="link", wait=2)
 		person.check(readClipboard() == link, readClipboard())
-		person.layer("t", wait=3)
+		person.layer("t", first="Are you sure you want to disconnect", wait=2)
+		person.do("alt+y", wait=3)
 		person.check(not person.run("import _remoteClient\nresult = bool(_remoteClient._remoteClient and _remoteClient._remoteClient.isConnected())"), "T does not end the session")
 	finally:
 		peer.close()
@@ -658,8 +699,10 @@ def test_remoteAccess(start):
 		mark = person.mark()
 		peer.send("speak", sequence=["Hello from the other computer"], priority=0)
 		person.after(mark, "The other computer speaks", wait=2)
-		person.layer("t", wait=3)
-		person.layer("control+t")
+		person.layer("t", wait=2)
+		if (person.window()[0] or "").startswith("Confirm"):
+			person.do("alt+y", wait=3)
+		person.layer("control+t", first="Remote Access is off")
 	finally:
 		peer.close()
 	person.finish(allowed=("[rR]emote",))
@@ -680,7 +723,7 @@ def test_thePanel(start, desktop):
 		launch("tray", "python3", str(Path(__file__).with_name("trayProgram.py")))
 		time.sleep(12)
 		found = None
-		for key in ("control+alt+Tab", *["Tab"] * 6, "control+alt+Tab", *["Tab", "Right", "Right"] * 5):
+		for key in ("control+alt+Tab", *["Tab"] * 3, "control+alt+Tab", *["Tab"] * 8, *["Tab", "Tab", "Right", "Left"] * 2):
 			person.do(key, wait=0.6, timeout=5)
 			here = person.run(focus)
 			print("   ", here)
@@ -724,9 +767,43 @@ def test_theExit(start):
 	assert not person.wrong, person.wrong
 
 
+def test_theFileManager(start, desktop):
+	"""Coming back to Caja's files: the file without "1 of 3", as JAWS says it in File Explorer. Moving in them still says it."""
+	from desktopSession import activate
+
+	person = start()
+	folder = person.folder / "docs"
+	folder.mkdir()
+	for name in ("apple.txt", "banana.txt", "cherry.txt"):
+		(folder / name).write_text(name, encoding="utf-8")
+	desktop.startApp(["caja", "--no-desktop", str(folder)], title="docs", timeout=60)
+
+	def comeBack(what):
+		activate("Fixture window")
+		time.sleep(2)
+		mark = person.mark()
+		activate("docs")
+		return person.after(mark, what, "banana dot txt", wait=2)
+
+	activate("docs")
+	time.sleep(2)
+	person.do("Home", first="apple dot txt 1 of 3")
+	person.do("Right", first="banana dot txt 2 of 3")
+	said = comeBack("Back in the files")
+	person.check(" of 3" not in said, f"the position is said: {said}")
+	person.do("Insert+Tab", first="2 of 3")
+	person.do("Right", first="cherry dot txt 3 of 3")
+	person.do("Left", first="banana dot txt 2 of 3")
+	person.run("import sys\nsys.modules['globalPlugins.jawsMigrator.listPosition'].unregister()\nresult = True")
+	said = comeBack("Back in the files, without the assistant")
+	person.check("2 of 3" in said, f"Linda does not say the position, so nothing is to be mended: {said}")
+	person.finish()
+
+
 @pytest.mark.skipif(not os.environ.get("WNCK"), reason="sona-switch and the library it needs (WNCK) are not here")
 def test_theSwitcher(start, desktop):
-	"""Sona's own window switcher, which Alt+Tab opens there: each window by its name, without "1 of 2", as JAWS says it."""
+	"""Sona's own window switcher, which Alt+Tab opens there: each window by its name alone, as JAWS says it. That is Linda's
+	own doing, so the assistant has nothing to do there."""
 	person = start()
 	second = subprocess.Popen(desktop.fixture("gtkFixture"), stdout=subprocess.DEVNULL)
 	time.sleep(5)
@@ -740,11 +817,6 @@ def test_theSwitcher(start, desktop):
 		print(person.window())
 		said += " | ".join(person.speech(mark)).lower()
 		person.check(" of " not in said, f"the switcher says positions: {said}")
-		# Linda+Tab still says it.
-		person.do("Insert+Tab")
-		person.run("import sys\nsys.modules['globalPlugins.jawsMigrator.listPosition'].unregister()\nresult = True")
-		said = person.do("Down", wait=1) + person.do("Down", wait=1)
-		person.check(" of 2" in said, f"Linda does not say the positions, so nothing is to be mended: {said}")
 		person.do("Escape", wait=1.5)
 	finally:
 		second.kill()

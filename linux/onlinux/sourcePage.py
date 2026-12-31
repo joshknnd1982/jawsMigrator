@@ -11,6 +11,7 @@ Linda's settings folder (see windowsFiles), and the other steps read that copy.
 
 from __future__ import annotations
 
+import os
 import threading
 
 import wx
@@ -156,7 +157,8 @@ class PlacePage(Page):
 	def _chooseFolder(self, event):
 		if self.wizard.busy:
 			return
-		with wx.DirDialog(self.wizard, "Choose the folder with your JAWS settings", style=wx.DD_DIR_MUST_EXIST) as dialog:
+		# GTK starts without a folder otherwise, with the ones used lately, and then Enter does nothing after a typed place.
+		with wx.DirDialog(self.wizard, "Choose the folder with your JAWS settings", os.path.expanduser("~"), wx.DD_DIR_MUST_EXIST) as dialog:
 			path = dialog.GetPath() if dialog.ShowModal() == wx.ID_OK else ""
 		if path:
 			self._search(lambda: windowsFiles.placesInFolder(path))
@@ -165,7 +167,7 @@ class PlacePage(Page):
 		if self.wizard.busy:
 			return
 		with wx.FileDialog(
-			self.wizard, "Choose the zip file with your JAWS settings", wildcard="Zip files (*.zip)|*.zip;*.ZIP|All files|*",
+			self.wizard, "Choose the zip file with your JAWS settings", os.path.expanduser("~"), wildcard="Zip files (*.zip)|*.zip;*.ZIP|All files|*",
 			style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST,
 		) as dialog:
 			path = dialog.GetPath() if dialog.ShowModal() == wx.ID_OK else ""

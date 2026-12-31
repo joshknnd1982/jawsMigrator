@@ -154,15 +154,6 @@ def isTrayIcon(obj) -> bool:
 	return name == "mate-panel" or "-applet" in name
 
 
-def isSwitcherItem(obj) -> bool:
-	"""Whether ``obj`` is a line of Sona's window switcher (sona-switch), the list that Alt+Tab opens. Its names are in English
-	in every language."""
-	import api
-
-	parent = obj.parent
-	return parent is not None and parent.name == "Open windows" and api.getForegroundObject().name == "Windows"
-
-
 def isLinda(appModule) -> bool:
 	try:
 		import globalVars

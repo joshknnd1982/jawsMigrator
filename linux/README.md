@@ -161,6 +161,7 @@ These are on until you turn them off in Linda's settings, under JAWS Migration A
 - The rate, pitch and volume of the voice are the same in every program.
 - "Linda is ready." is said when Linda has started.
 - Items in lists are said without row and column.
+- When you come to the files in the file manager, the file is said without its position, such as "1 of 3". It is said as you move.
 - A program's icon in MATE's panel is said when you move to it, not each time the program changes it.
 
 "Unloading Linda" at the end is off until you turn it on, or your JAWS settings turn it on.
@@ -225,7 +226,7 @@ it said. The JAWS settings in these tests were made up. Tested were:
 - the assistant's pages in Linda's settings, and its commands
 - web pages in Firefox and in Chromium
 - a Remote Access session in both directions, on one computer
-- a program's icon in MATE's panel, and Sona's own list of windows
+- a program's icon in MATE's panel, the file manager Caja, and Sona's own list of windows
 - putting the assistant into Linda and taking it out, with Linda and with Orca
 
 Not tested:

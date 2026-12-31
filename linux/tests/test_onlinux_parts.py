@@ -154,14 +154,6 @@ class Desktop(unittest.TestCase):
 			with self.subTest(name, role=role), mock.patch.dict(sys.modules, controlTypes=types.SimpleNamespace(Role=types.SimpleNamespace(TOGGLEBUTTON="toggleButton"))):
 				self.assertIs(desktop.isTrayIcon(types.SimpleNamespace(role=role, appModule=types.SimpleNamespace(appName=name))), tray)
 
-	def test_the_window_switcher(self):
-		def line(listName, window):
-			with mock.patch.dict(sys.modules, api=types.SimpleNamespace(getForegroundObject=lambda: types.SimpleNamespace(name=window))):
-				return desktop.isSwitcherItem(types.SimpleNamespace(parent=types.SimpleNamespace(name=listName)))
-		self.assertTrue(line("Open windows", "Windows"))
-		self.assertFalse(line("Open windows", "Notes"))
-		self.assertFalse(line("Fruit", "Windows"))
-
 	def test_a_programs_version(self):
 		appVersion, system = importlib.import_module("jawsMigrator.appVersion"), importlib.import_module("jawsMigrator.system")
 		titles = {"firefox": ("Firefox Web Browser", 1), "libreoffice": ("LibreOffice", 1)}

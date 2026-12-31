@@ -135,6 +135,15 @@ def standIns() -> None:
 
 	wx.Window.GetHandle = handleOf
 
+	makeBox = wx.RadioBox.__init__
+
+	def boxWithWords(self, *arguments, **options):
+		makeBox(self, *arguments, **options)
+		#: The choices with their access keys, which GTK leaves out when it is asked for them.
+		self._words = options["choices"] if "choices" in options else (*arguments, *[()] * 6)[5]
+
+	wx.RadioBox.__init__ = boxWithWords
+
 	class Choice(wx.RadioButton):
 		"""One button of a wx.RadioBox: a window of its own on Windows, and here a part of the box that wx has no window for."""
 
@@ -142,7 +151,7 @@ def standIns() -> None:
 			self.box, self.index = box, index
 
 		def GetLabel(self):
-			return self.box.GetString(self.index)
+			return self.box._words[self.index]
 
 		def IsShown(self):
 			return self.box.IsShown() and self.box.IsItemShown(self.index)

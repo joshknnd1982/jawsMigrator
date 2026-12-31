@@ -47,7 +47,7 @@ PIECES = {
 		("its notification keys, N and Shift+N, D for audio ducking, F11", "its notification keys, N and Shift+N, F11"),
 	],
 	"gui/settingsPanel.py": [
-		("or when you come to a list in &File Explorer", "or when you come to a list in the &file manager"),
+		("in Alt+Tab or when you come to a list in &File Explorer", "when you come to a list in the &file manager"),
 		("Keep the notifications Windows and programs send", "Keep the notifications the desktop and programs send"),
 		("Say Edge and Chrome windows and pages as JAWS does", "Say Chrome, Chromium and Edge windows and pages as JAWS does"),
 		("Keep the speech rate, pitch and volume you set, and audio ducking, the same", "Keep the speech rate, pitch and volume you set the same"),

@@ -147,7 +147,7 @@ jobs:
           - firstStart or fromAFolder
           - fromAZip or fromAWindowsDrive
           - theSettings or theLayer or speechHistory or notifications or theSwitcher
-          - screenShade or remoteAccess or theExit or thePanel
+          - screenShade or remoteAccess or theExit or thePanel or theFileManager
           - theWeb or LindaAlone
           - theSuggestions or innerControls
           - withClassicSpeech
