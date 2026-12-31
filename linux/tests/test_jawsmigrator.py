@@ -161,12 +161,29 @@ class Person(Session):
 		print("From the log:", *sorted({line[:300] for line in found if line.strip()}), sep="\n   ", flush=True)
 
 
+def opener(folder):
+	"""The rig's Linda has no xdg-open. This one writes down what it is asked to open, and opens nothing."""
+	path = folder / "bin" / "xdg-open"
+	if not path.exists():
+		path.parent.mkdir()
+		path.write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" >> {folder / "opened"}\n', encoding="utf-8")
+		path.chmod(0o755)
+	return {"PATH": f"{path.parent}{os.pathsep}{os.environ['PATH']}"}
+
+
+def opened(folder):
+	"""What was opened with the desktop's own program for it, the last one."""
+	path = folder / "opened"
+	return path.read_text(encoding="utf-8").splitlines()[-1] if path.exists() else ""
+
+
 @pytest.fixture
 def start(desktop, tmp_path):
 	"""start(...) gives a Person; every one of them is stopped at the end."""
 	sessions = []
 
 	def make(config=None, *, files=None, more="", addons=(ADDON,), **options):
+		options["env"] = {**opener(tmp_path), **(options.get("env") or {})}
 		if config is None:
 			config = configFolder(tmp_path / f"config{len(sessions)}", files=state() if files is None else files, more=DESKTOP + more, addons=addons)
 		sessions.append(Person(desktop, tmp_path, config, **options))
@@ -226,6 +243,31 @@ def chooseFile(person, key, path):
 	return person.after(mark, "What was found there", "Found", timeout=30, wait=1.5)
 
 
+NAMES = """
+	import wx
+	from linuxPlatform import ownGui
+	from gi.repository import Gtk
+	result = []
+	def look(widget, depth=0):
+		if isinstance(widget, Gtk.TextView):
+			result.append([widget.get_mapped(), widget.get_accessible().get_name()])
+		if isinstance(widget, Gtk.Container):
+			widget.forall(look)
+	for window in Gtk.Window.list_toplevels():
+		if window.get_visible():
+			look(window)
+	def labels(window):
+		for child in window.GetChildren():
+			if isinstance(child, wx.StaticText) and child.IsShownOnScreen():
+				control = getattr(child, "_lindaControl", lambda: "no control")()
+				result.append([child.GetLabelText()[:40], type(control).__name__, type(control.GetParent()).__name__ if isinstance(control, wx.Window) else str(control)])
+			labels(child)
+	for window in wx.GetTopLevelWindows():
+		if window.IsShown():
+			labels(window)
+"""
+
+
 def through(person, title, key="alt+n", *, tour=True, names=()):
 	wrong = len(person.wrong)
 	said = person.do(key, first=title, timeout=60, wait=1.5)
@@ -233,6 +275,7 @@ def through(person, title, key="alt+n", *, tour=True, names=()):
 		# There is no next step to go on with.
 		person.finish()
 	if tour:
+		print(person.run(NAMES))
 		person.tour("Next", "Back", "Cancel", *names)
 	return said
 
@@ -254,7 +297,7 @@ def migrate(person, *, tour=True, profile=False, classicSpeech=False):
 		through(person, "ClassicSpeech", names=("JAWS speech and sound schemes to copy", "Scheme to turn on in ClassicSpeech", "Voice Profiles", "processing settings"))
 		person.do("alt+t", first="Scheme to turn on")
 		person.do("Down")
-		through(person, "Sound effects", names=("JAWS sounds for Linda's sounds", "Copy every JAWS sound into ClassicSpeech"))
+		through(person, "Sound effects", names=("JAWS sounds for Linda's sounds", "Copy all 5 JAWS sounds into ClassicSpeech"))
 	through(person, "Keyboard commands", tour=tour, names=("Migrate JAWS keyboard commands", "quick navigation letters", "Keystrokes that will be added"))
 	print(*person.texts(), sep="\n")
 	through(person, "Add-ons", tour=tour, names=("About these add-ons",))
@@ -327,12 +370,14 @@ def test_fromAFolder(start, tmp_path):
 	person.do("Return")
 	person.check("JAWS 2026" in str(chooseFile(person, "alt+f", folder)).upper(), "the folder's JAWS 2026 is not said")
 	migrate(person)
-	person.do("alt+p", wait=3)
-	print("The report opened in", person.window())
+	person.do("alt+f", wait=2)
+	person.check("/migrations/" in opened(tmp_path), f"The folder button opened {opened(tmp_path)!r}")
+	person.do("alt+p", wait=2)
+	person.check(opened(tmp_path).endswith("report.html"), f"The report button opened {opened(tmp_path)!r}")
 	person.check(before == {path: (path.stat().st_mtime_ns, path.read_bytes()) for path in folder.rglob("*") if path.is_file()}, "the JAWS files were changed")
 	text = report(person)
 	print(text)
-	for words in ("MyOwnScript", "OpenEVV", madeUpJaws.WORD, "Explorer Parts", "What the assistant does only on Windows", "Outlook", "Audio ducking"):
+	for words in ("MyOwnScript", "OpenEVV", "1 rules added to Linda", "Explorer Parts", "What the assistant does only on Windows", "Outlook", "Audio ducking"):
 		person.check(words.lower() in text.lower(), f"the report does not have {words}")
 	person.check(any(name in text for name in SHELLEY), "the report does not have the voice")
 	names = re.findall(r".{0,40}NVDA(?! on Windows).{0,40}", text)
@@ -343,8 +388,7 @@ def test_fromAFolder(start, tmp_path):
 	person = start(person)
 	inEffect(person)
 	person.layer("r", wait=3)
-	print("The report opened in", person.window())
-	person.do("Escape", wait=1)
+	person.check(opened(tmp_path).endswith("report.html"), f"R opened {opened(tmp_path)!r}")
 	person.layer("i", first="JAWS 2026")
 	person.layer("k", first="JAWS keystroke")
 	person.do("Insert+shift+F12", wait=2, first="time")
@@ -685,7 +729,7 @@ def test_remoteAccess(start):
 		person.check(not person.run("import _remoteClient\nresult = bool(_remoteClient._remoteClient and _remoteClient._remoteClient.isConnected())"), "T does not end the session")
 	finally:
 		peer.close()
-	person.layer("control+t")
+	person.layer("control+t", first="Not connected")
 
 	# Another computer, controlled from here.
 	peer = RemotePeer(port, "rigchannel", FOLLOWER)
@@ -702,7 +746,7 @@ def test_remoteAccess(start):
 		person.layer("t", wait=2)
 		if (person.window()[0] or "").startswith("Confirm"):
 			person.do("alt+y", wait=3)
-		person.layer("control+t", first="Remote Access is off")
+		person.layer("control+t", first="Not connected")
 	finally:
 		peer.close()
 	person.finish(allowed=("[rR]emote",))

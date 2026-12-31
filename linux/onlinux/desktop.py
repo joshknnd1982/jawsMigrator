@@ -60,10 +60,11 @@ def openFile(path: str) -> bool:
 
 		files.startfile(path)
 		return True
-	except Exception:
+	except Exception as failure:
+		# Whoever asked for it is told, by the window that wanted to open it.
 		from .. import debugLog
 
-		debugLog.error(f"could not open {path}")
+		debugLog.note(f"could not open {path}: {failure}")
 		return False
 
 

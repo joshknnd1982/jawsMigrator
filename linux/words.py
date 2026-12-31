@@ -76,6 +76,8 @@ PIECES = {
 	],
 	"keyPlan.py": [
 		('"NVDA handles this Windows key itself"', '"NVDA handles this key itself"', 2),
+		# The key goes by its name for the person here, as in Linda's Input gestures window.
+		('prefix, _sep, main = str(gesture).partition(":")\n	layout = _identifierLayout(gesture)', 'prefix, _sep, main = str(gesture).replace("NVDA", "Linda").partition(":")\n	layout = _identifierLayout(gesture)'),
 	],
 	"managers.py": [
 		('"Custom Browse Mode from the Add-on Store can switch NVDA profiles when browse mode is on."', '"The add-on Custom Browse Mode, which switches profiles for browse mode, is only for NVDA on Windows."'),

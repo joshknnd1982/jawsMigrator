@@ -37,24 +37,41 @@ def name(window) -> None:
 		if window:
 			for label, control in _pairs(window):
 				ownGui._labelControl(label, control)
-			ownGui._repairLabels(window)
-			_nameTextBoxes(ownGui, window)
+			_repair(ownGui, window)
 	except Exception:
 		_failure()
 
 
-def _nameTextBoxes(ownGui, window) -> None:
-	"""Linda names each box of text to read after the group around it, as its own windows have no label for one. The
-	assistant's have a label, so that is the name."""
+def _repair(ownGui, window) -> None:
+	"""What Linda does in its own windows (``ownGui._repairLabels``), but for a box of text to read: Linda names each one after
+	the group around it, as its own have no label. The assistant's have one, so that is the name."""
 	import wx
 
-	gtk, waiting = ownGui._gtkCalls(), [window]
+	gtk, waiting, texts, named = ownGui._gtkCalls(), [window], [], set()
 	while waiting:
 		for child in waiting.pop().GetChildren():
 			waiting.append(child)
+			if isinstance(child, wx.TextCtrl) and child.HasFlag(wx.TE_READONLY) and isinstance(child.GetParent(), wx.StaticBox):
+				texts.append(child)
+			if not isinstance(child, wx.StaticText) or not gtk.isLabel(ownGui._widget(child)):
+				continue
+			label = ownGui._widget(child)
 			control = getattr(child, "_lindaControl", lambda: None)()
-			if isinstance(control, wx.TextCtrl) and control.HasFlag(wx.TE_READONLY) and isinstance(control.GetParent(), wx.StaticBox):
-				gtk.setAccessibleName(gtk.control(ownGui._widget(control)), child.GetLabelText().rstrip(": "))
+			if control:
+				inner = gtk.control(ownGui._widget(control))
+				gtk.setMnemonicWidget(label, inner)
+				if isinstance(control, wx.TextCtrl) and control.HasFlag(wx.TE_READONLY):
+					gtk.setAccessibleName(inner, child.GetLabelText().rstrip(": "))
+					named.add(inner)
+			elif gtk.mnemonicWidget(label):
+				paired = gtk.mnemonicWidget(label)
+				inner = gtk.control(paired)
+				if inner != paired:
+					gtk.setLabel(label, inner)
+	for text in texts:
+		inner = gtk.control(ownGui._widget(text))
+		if inner not in named:
+			gtk.setAccessibleName(inner, text.GetParent().GetLabelText())
 
 
 def _pairs(window) -> list:

@@ -53,7 +53,7 @@ LEFT_OFF = {
 	),
 	"documentValues": ("documents kept from building their whole text at every key", WINDOWS, "It is about UI Automation, which only Windows has."),
 	"typingWatch": ("notes in the log about keys that a program types late", WINDOWS, "It was made to look into Notepad in Windows 11."),
-	"duckingToggle": ("audio ducking on and off", WINDOWS, "Windows lowers the sound of other programs for NVDA. Linda has no such setting."),
+	"duckingToggle": ("audio ducking on and off", WINDOWS, "Windows can lower the sound of other programs while a screen reader speaks. Linda has no such setting."),
 	"backspaceEcho": ("Backspace that says what it deletes in slow programs", NOT_NEEDED, "Linda says the deleted character when the program tells it of the change, however late."),
 	"emptyAlerts": ('no word for an alert with nothing in it', NOT_NEEDED, "Linda says nothing for one."),
 	"browseSentences": ("reading by sentence on web pages", NOT_NEEDED, "Linda's browse mode has sentences."),

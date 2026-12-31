@@ -10,7 +10,7 @@ could not move.
 
 from __future__ import annotations
 
-DUCKING = "It lowers the sound of other programs, which Windows does for NVDA. Linda has no such setting."
+DUCKING = "It lowers the sound of other programs while the screen reader speaks, which Windows does. Linda has no such setting."
 OUTLOOK = "It is for Microsoft Outlook for Windows, which does not run here."
 
 
