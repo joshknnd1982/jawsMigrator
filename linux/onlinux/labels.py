@@ -117,6 +117,32 @@ def watch(window) -> None:
 	window.Bind(wx.EVT_ACTIVATE, onActivate)
 
 
+def sayTree(tree) -> None:
+	"""Have Linda say the row of ``tree`` that the focus is on, as a window opens with the focus in it.
+
+	GTK tells of the focus before wxPython knows of it. Linda takes the tree for an empty frame then, and says nothing for
+	it, nor for the arrow keys, until the focus comes to the tree again.
+	"""
+	import wx
+
+	def look():
+		try:
+			import api
+			import eventHandler
+			from linuxPlatform import ownGui
+
+			if not tree or ownGui.focusedTree() is not tree or hasattr(api.getFocusObject(), "presentWxTreeChange"):
+				return
+			focus = api.getDesktopObject().objectWithFocus()
+			if focus is not None:
+				eventHandler.queueEvent("gainFocus", focus)
+		except Exception:
+			_failure()
+
+	for later in (SHOWN_AFTER, 3 * SHOWN_AFTER):
+		wx.CallLater(later, look)
+
+
 def _failure() -> None:
 	global _failed
 	if _failed:

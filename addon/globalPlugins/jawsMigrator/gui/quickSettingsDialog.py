@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import wx
 
-from .. import debugLog, quickSettings
+from .. import debugLog, quickSettings, system
 from .common import BORDER, TEXT_SIZE, labeled, mainFrame, nameControls, postPopup, prePopup, readOnlyText, speak
 
 #: The height, in lines, of the box that says what a setting does in NVDA.
@@ -73,6 +73,10 @@ class QuickSettingsDialog(wx.Dialog):
 		nameControls(self)
 		self._fillTree("")
 		self.tree.SetFocus()
+		if system.LINUX:
+			from ..onlinux import labels
+
+			labels.sayTree(self.tree)
 
 	# -- the tree ---------------------------------------------------------------------------------------------------
 

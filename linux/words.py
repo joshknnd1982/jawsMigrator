@@ -52,13 +52,17 @@ PIECES = {
 		("Say Edge and Chrome windows and pages as JAWS does", "Say Chrome, Chromium and Edge windows and pages as JAWS does"),
 		("Keep the speech rate, pitch and volume you set, and audio ducking, the same", "Keep the speech rate, pitch and volume you set the same"),
 		# Alt+O is GTK's own key for OK.
-		("Say a control's type and state &once", "Say a control's type an&d state once"),
+		("Say a control's type and state &once", "Say a control's type and state onc&e"),
 		('"Say a system &tray icon when you move to it, not each time its program changes it"', '"Say a program\'s icon in MATE\'s panel when you move to i&t, not each time the program changes it"'),
 	],
 	"gui/wizard.py": [
 		('Add-ons such as "\n\t\t\t"Custom Browse Mode turn on a profile', 'Some add-ons "\n\t\t\t"turn on a profile'),
 		("Only the shared settings, which apply to everyone on this computer", "Only the shared settings, which apply to everyone who uses that Windows"),
 		('"&Found on this computer:"', '"&Found in your JAWS settings:"'),
+		# Alt+C is Cancel's key in every window of GTK.
+		("use the JAWS &command instead", "use the JAWS comman&d instead"),
+		('"&Copy every JAWS sound into ClassicSpeech"', '"Copy &all JAWS sounds into ClassicSpeech"'),
+		('f"&Copy all {len(allSounds)} JAWS sounds', 'f"Copy &all {len(allSounds)} JAWS sounds'),
 		('"nothing equivalent on this computer"', '"nothing equivalent in NVDA"'),
 		('"Eloquence or IBM ViaVoice found: {len(eloquence)}, for example {eloquence[0]}."', '"Voices like JAWS\'s Eloquence: {len(eloquence)}, for example {eloquence[0]}."'),
 		('"No Eloquence or IBM ViaVoice engine was found for NVDA."', '"NVDA has no voice like JAWS\'s Eloquence here."'),
