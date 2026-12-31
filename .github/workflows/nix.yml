@@ -24,7 +24,7 @@ env:
   # github.com/sona-linux/Sona, for its window switcher.
   SONA_REV: bcf5d0c38a3af5d242a8866335185d26540fce66
   # ClassicSpeech for Linda, a package of its own, for the test of both together.
-  CLASSIC_SPEECH_REV: 8ba126621f6e2a301670d0e85ce4b64d450b35db
+  CLASSIC_SPEECH_REV: cbb1f93d237381e0168a4d2d3135ceae1748bc68
   # github.com/sona-linux/sona-community, whose flake.lock has a nixpkgs of its own.
   COMMUNITY_REV: e28cb79a74ac72b3d599205abc71c68d9c1fc367
   # Sona's own cache, which has parts of Linda.

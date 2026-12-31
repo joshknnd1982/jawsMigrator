@@ -81,6 +81,10 @@ def readText(field) -> str | None:
 	return "" if value is None or not str(value).strip() else str(value)
 
 
+def afterKeysAreUp(function, *arguments) -> bool:
+	return False
+
+
 def putText(field, text: str) -> bool:
 	try:
 		field.IAccessibleObject.accValue[field.IAccessibleChildID] = text

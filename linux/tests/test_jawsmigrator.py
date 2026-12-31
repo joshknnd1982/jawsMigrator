@@ -12,7 +12,6 @@ import json
 import os
 import re
 import subprocess
-import textwrap
 import time
 import zipfile
 from pathlib import Path
@@ -111,6 +110,13 @@ class Person(Session):
 			self.check(any(asSaid(name) in said for said in heard), f"Tab does not come to {name!r}: {heard}")
 		self.check(all(heard), f"a control is silent: {heard}")
 		return heard
+
+	def come(self, words, most=25):
+		"""Press Tab until it says the words."""
+		for _ in range(most):
+			if asSaid(words) in self.do("Tab", wait=0.7):
+				return
+		self.check(False, f"Tab does not come to {words!r}")
 
 	def window(self):
 		return self.run("import api\nresult = [api.getForegroundObject().name, api.getFocusObject().name]")
@@ -283,11 +289,11 @@ def through(person, title, key="alt+n", *, tour=True, names=()):
 	return said
 
 
-def migrate(person, *, tour=True, profile=False, classicSpeech=False):
+def migrate(person, *, tour=True, profile=False, classicSpeech=False, takeKeys=False):
 	"""From the first step, with the settings found, to the finished migration."""
 	through(person, "System check", tour=tour, names=("System check results",))
 	through(person, "Which JAWS settings", tour=tour)
-	through(person, "What was found", tour=tour, names=("Found on this computer",))
+	through(person, "What was found", tour=tour, names=("Found in your JAWS settings",))
 	through(person, "Choose what to migrate", tour=tour, names=("Select all", "Select none"))
 	through(person, "Where the JAWS settings go", tour=tour)
 	if profile:
@@ -302,6 +308,9 @@ def migrate(person, *, tour=True, profile=False, classicSpeech=False):
 		person.do("Down")
 		through(person, "Sound effects", names=("JAWS sounds for Linda's sounds", "Copy all 5 JAWS sounds into ClassicSpeech"))
 	through(person, "Keyboard commands", tour=tour, names=("Migrate JAWS keyboard commands", "quick navigation letters", "Keystrokes that will be added"))
+	if takeKeys:
+		person.come("use the JAWS command instead")
+		person.do("space", first="checked")
 	print(*person.texts(), sep="\n")
 	through(person, "Add-ons", tour=tour, names=("About these add-ons",))
 	person.do("alt+n", first="Ready to migrate", timeout=60, wait=1.5)
@@ -322,7 +331,7 @@ def report(person):
 VOICE = "import synthDriverHandler\nd = synthDriverHandler.getSynth()\nresult = [d.name, d.availableVoices[d.voice].displayName, d.rate, d.pitch]"
 
 
-def inEffect(person, *, voice=True):
+def inEffect(person, *, voice=True, takeKeys=False):
 	"""What the made-up JAWS had, tried with keys in the fixture window."""
 	for name in ("speech", "keyboard", "documentFormatting", "virtualBuffers"):
 		print(name, person.run(f"import config\nresult = config.conf[{name!r}].dict()"))
@@ -344,7 +353,7 @@ def inEffect(person, *, voice=True):
 	person.check(re.search(r"\d+:\d\d", said), f"Control+Shift+F9 does not say the time: {said}")
 	# Linda has a command of its own on this one, and keeps it unless the person says otherwise.
 	said = person.do("Insert+shift+F12")
-	person.check(not re.search(r"\d+:\d\d", said), f"JAWSKey+Shift+F12 was taken from Linda: {said}")
+	person.check(bool(re.search(r"\d+:\d\d", said)) == takeKeys, f"JAWSKey+Shift+F12: {said}")
 
 
 def test_firstStart(start):
@@ -372,7 +381,7 @@ def test_fromAFolder(start, tmp_path):
 	person.do("alt+n", first="No JAWS settings are chosen")
 	person.do("Return")
 	person.check("JAWS 2026" in str(chooseFile(person, "alt+f", folder)).upper(), "the folder's JAWS 2026 is not said")
-	migrate(person)
+	migrate(person, takeKeys=True)
 	person.do("alt+f", wait=2)
 	person.check("/migrations/" in opened(tmp_path), f"The folder button opened {opened(tmp_path)!r}")
 	person.do("alt+p", wait=2)
@@ -389,11 +398,11 @@ def test_fromAFolder(start, tmp_path):
 
 	# Linda started again, with what came over.
 	person = start(person)
-	inEffect(person)
+	inEffect(person, takeKeys=True)
 	person.layer("r", wait=3)
 	person.check(opened(tmp_path).endswith("report.html"), f"R opened {opened(tmp_path)!r}")
 	person.layer("i", first="JAWS 2026")
-	person.layer("k", first="JAWS keystroke")
+	person.layer("k", first="Press a JAWS 2026 keystroke")
 	person.do("Insert+shift+F12", wait=2, first="time")
 	person.layer("k")
 	person.do("Insert+Next", wait=2)
@@ -411,10 +420,15 @@ def test_fromAFolder(start, tmp_path):
 	person.do("Tab")
 	person.do("Tab")
 	person.do("Escape", wait=2)
+	print("Profiles:", *sorted(path.name for path in (person.settings / "profiles").glob("*")))
+	person.do("alt+n", first="Name")
+	person.do("control+a", wait=0.3)
+	person.type("ab ")
+	person.quiet(person.mark(), 1)
 	person.finish(last=False)
 
 	# Back to Linda as it was.
-	person = start(person)
+	person = start(person, first="Fixture window")
 	person.layer("b", first="Restore Linda settings", wait=2)
 	person.tour("Restore", "Open backup folder", "Delete backup", "Close")
 	person.do("alt+b")
@@ -424,7 +438,7 @@ def test_fromAFolder(start, tmp_path):
 	print(person.window())
 	person.do("Escape", wait=2)
 	person.finish(last=False)
-	person = start(person)
+	person = start(person, first="Fixture window")
 	facts = person.run("import synthDriverHandler, config\nresult = [synthDriverHandler.getSynth().name, config.conf['keyboard']['speakTypedCharacters'], config.conf['keyboard']['speakTypedWords']]")
 	print("After the restore:", facts)
 	person.check(facts[0] == "transcript", facts)
@@ -515,27 +529,38 @@ def test_withClassicSpeech(start, tmp_path, desktop):
 	(person.folder / "page.html").write_text(PAGE, encoding="utf-8")
 	mark = person.mark()
 	firefox(desktop, str(person.folder / "page.html"))
-	person.after(mark, "The browser", "Made-up page", wait=3, timeout=60)
+	# JAWS's setting for punctuation has the hyphen said.
+	person.after(mark, "The browser", "up page", wait=3, timeout=60)
 	person.do("control+Home")
 	mark = person.mark()
 	person.do("h")
 	print([record for record in person.records(mark) if record["kind"] != "beep"])
 	person.check(any("heading.wav" in name for name in person.soundFiles(mark)), f"the scheme's sound for a heading: {person.soundFiles(mark)}")
-	person.do("e", first="Name")
-	mark = person.mark()
-	person.do("Return", wait=2)
-	person.check(any("form.wav" in name for name in person.soundFiles(mark)), f"JAWS's sound for forms mode: {person.soundFiles(mark)}")
-	person.do("Escape")
 	person.layer("c", first="ClassicSpeech", wait=2)
 	person.do("Return", wait=1)
-	person.layer("s", first="JAWS sounds", wait=3)
-	person.do("Return", wait=1)
-	person.do("e")
-	mark = person.mark()
-	person.do("Return", wait=2)
-	print("Linda's own sounds:", person.soundFiles(mark))
-	person.check(not any("form.wav" in name for name in person.soundFiles(mark)), "JAWS's sounds are off, and one is played")
-	person.do("Escape")
+
+	def modes(what, focus, browse):
+		"""Into the field and out of it, with the sounds that tell it."""
+		person.do("Escape", wait=1.5)
+		person.do("control+Home")
+		person.do("e", first="Name")
+		mark = person.mark()
+		person.do("Return", wait=2)
+		entered = person.mark()
+		person.do("Escape", wait=2)
+		played = person.soundFiles(mark)
+		print(what, played)
+		person.check(any(focus in name for name in played) and any(browse in name for name in person.soundFiles(entered)), f"{what}: {played}")
+
+	person.run("import config\nconfig.conf['virtualBuffers']['passThroughAudioIndication'] = True")
+	modes("Linda's own sounds", "focusMode.wav", "browseMode.wav")
+	person.layer("s", first="Play JAWS sounds in place of Linda's own sounds", wait=3)
+	person.do("Return", first="JAWS sounds now play", timeout=60, wait=2)
+	person.do("Return", first="page", wait=2)
+	modes("JAWS's sounds", "form.wav", "boink1.wav")
+	person.layer("s", first=("Restoring Linda's own sounds", "own sounds"), timeout=60, wait=3)
+	person.do("Return", first="page", wait=2)
+	modes("Linda's own sounds again", "focusMode.wav", "browseMode.wav")
 	person.layer("a", first="Copying all JAWS sounds", wait=3)
 	person.do("Return", wait=1)
 	person.layer("m", first="Where your JAWS settings are", timeout=40, wait=2)
@@ -994,37 +1019,6 @@ def suggestions(person, desktop, browser):
 	person.do("Insert+Up", first="LISBON")
 	person.do("control+z", first="undone", wait=2)
 	person.check("lisbon" not in person.do("Insert+Up", first="241 w pine st"), "the field still holds the address")
-	for number in range(3):
-		print(*person.run(f"way = {number}\n" + textwrap.dedent(WAYS)), sep="\n   ")
-
-
-WAYS = """
-	import api, time
-	from gi.repository import Atspi
-	from linuxPlatform import inputHook
-	from linuxPlatform.atspi import client, handler
-	field, c = api.getFocusObject(), handler.client()
-	node = field.node
-	result = [["way", way], [field.name, sorted(field.atspiInterfaces), sorted(field.atspiStates), c.text(node), c.caretOffset(node)]]
-	def look(what, answer):
-		seen = [answer]
-		for wait in (0, 0.1, 0.3, 0.6, 1):
-			time.sleep(wait)
-			seen.append(c.text(node))
-		result.append([what, seen])
-	new = f"241 w way {way}"
-	try:
-		if way == 0:
-			look("contents", client.call(node, Atspi.EditableText.set_text_contents, new))
-		elif way == 1:
-			look("delete", c.deleteText(node, 0, len(c.text(node))))
-			look("insert", c.insertText(node, 0, new))
-		else:
-			look("select", client.call(node, Atspi.Text.add_selection, 0, len(c.text(node))))
-			look("type", inputHook.sendChars(new))
-	except Exception as failure:
-		result.append(repr(failure))
-"""
 
 
 def firefox(desktop, page):

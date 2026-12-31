@@ -1091,6 +1091,11 @@ def _undoChoice(gesture):
 				_log().debug("jawsMigrator: Control+Z goes on as NVDA has it: something is typed in the box the page moved the focus to")
 				_passOn(gesture)
 				return
+			if LINUX:
+				from .onlinux import web
+
+				if web.afterKeysAreUp(_undoChoice, gesture):
+					return
 			box = _nameOf(focus) if beside else ""  # the page hides it when the address changes: its name is gone by then
 			_chosen = choice.before
 			_endSession("the choice was taken back")

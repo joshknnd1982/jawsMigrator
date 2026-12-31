@@ -139,8 +139,10 @@ Press Linda+Shift+J. You hear JAWS's sound for its layers, or a beep. Then press
 Any other key leaves the list of commands. Linda's Input Gestures dialog has every command under JAWS Migration Assistant, and
 there you can give each one its own keys.
 
-QuickSettings opens with JAWS's own key, Insert+V, once you have brought your JAWS keystrokes over. It shows the settings of the
-program you are in, and saves them for that program alone.
+QuickSettings shows the settings of the program you are in, and saves them for that program alone. JAWS's own key for it is
+Insert+V, which Linda uses for something else. To have it open QuickSettings, check "When Linda already uses a keystroke for
+something else, use the JAWS command instead" in the step Keyboard commands. Or give "Opens QuickSettings" a key of its own in
+Linda's Input Gestures dialog.
 
 ## What the assistant does while you work
 

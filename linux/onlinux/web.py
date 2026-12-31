@@ -10,6 +10,8 @@ modules ask of a page's objects (``formFields``, ``webRegions``, ``browserPages`
 
 from __future__ import annotations
 
+import time
+
 #: The names the browsers give themselves in AT-SPI: Firefox (and Thunderbird), and Chromium (Chrome, Edge, Electron).
 FIREFOX = "Gecko"
 CHROMIUM = "Chromium"
@@ -104,22 +106,73 @@ def readText(field) -> str | None:
 
 
 def putText(field, text: str) -> bool:
-	"""Make the field hold ``text`` through the page's accessibility, as if it were typed. In one step: a browser that is told
-	to delete and then to insert may put the new text into the old one. The caller looks whether the field holds it."""
+	"""Make the field, which has the focus, hold ``text``: all that is in it is selected, and Linda types the text over it.
+
+	No browser takes a text through AT-SPI, as Edge does on Windows: Firefox says that it did and changes nothing, and
+	Chromium has no EditableText. The caller looks whether the field holds it, and has asked ``afterKeysAreUp`` before.
+	"""
 	try:
-		from gi.repository import Atspi
-		from linuxPlatform.atspi import client
+		from linuxPlatform import inputHook
+		from linuxPlatform.atspi import client, handler
 
-		done = client.call(field.node, Atspi.EditableText.set_text_contents, text)
+		node, there = field.node, handler.client()
+		Text = client.Atspi.Text
+		length = there.characterCount(node)
+		if length and client.call(node, Text.get_n_selections):
+			client.call(node, Text.set_selection, 0, 0, length)
+		elif length:
+			client.call(node, Text.add_selection, 0, length)
+		if text:
+			return inputHook.sendChars(text)
+		if length:
+			from keyboardHandler import KeyboardInputGesture
+
+			KeyboardInputGesture.fromName("delete").send()
+		return True
 	except Exception as failure:
-		_note(f"the field did not take its text: {failure!r}")
+		from logHandler import log
+
+		log.debug(f"jawsMigrator: a field did not take its text: {failure!r}")
 		return False
-	if not done:
-		_note("the field does not say that it took its text")
+
+
+#: Shift, Control, Alt, both Super keys, and Z, as Windows numbers them.
+_KEYS = (0x10, 0x11, 0x12, 0x5B, 0x5C, 0x5A)
+#: Seconds to wait for the person to let go of them, and milliseconds between two looks.
+_KEYS_WAIT, _KEYS_LOOK = 3, 20
+_waiting = False
+
+
+def _keysHeld() -> bool:
+	from linuxPlatform import inputHook
+
+	try:
+		return any(inputHook.getKeyState(key) & 0x8000 for key in _KEYS)
+	except Exception:
+		return False
+
+
+def afterKeysAreUp(function, *arguments) -> bool:
+	"""Whether ``function`` has to wait until the keys of the command that asked for it are up: with Control held, what Linda
+	types would be commands to the program. It is called then. Keys that stay down for long make it nothing."""
+	global _waiting
+	if _waiting:
+		return True
+	if not _keysHeld():
+		return False
+	import core
+
+	_waiting = True
+	deadline = time.monotonic() + _KEYS_WAIT
+
+	def look():
+		global _waiting
+		if _keysHeld() and time.monotonic() < deadline:
+			core.callLater(_KEYS_LOOK, look)
+			return
+		_waiting = False
+		if not _keysHeld():
+			function(*arguments)
+
+	core.callLater(_KEYS_LOOK, look)
 	return True
-
-
-def _note(message: str) -> None:
-	from logHandler import log
-
-	log.debug(f"jawsMigrator: {message}")
