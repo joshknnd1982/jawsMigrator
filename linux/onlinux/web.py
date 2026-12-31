@@ -104,14 +104,13 @@ def readText(field) -> str | None:
 
 
 def putText(field, text: str) -> bool:
-	"""Make the field hold ``text`` through the page's accessibility, as if it were typed."""
-	from linuxPlatform.atspi import handler
-
+	"""Make the field hold ``text`` through the page's accessibility, as if it were typed. In one step: a browser that is told
+	to delete and then to insert may put the new text into the old one. The caller looks whether the field holds it."""
 	try:
-		client = handler.client()
-		length = client.characterCount(field.node)
-		if length and not client.deleteText(field.node, 0, length):
-			return False
-		return not text or client.insertText(field.node, 0, text)
+		from gi.repository import Atspi
+		from linuxPlatform.atspi import client
+
+		client.call(field.node, Atspi.EditableText.set_text_contents, text)
 	except Exception:
 		return False
+	return True

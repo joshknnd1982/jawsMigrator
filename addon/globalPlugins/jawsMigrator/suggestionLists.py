@@ -175,7 +175,7 @@ _SCROLL_STEP = 0.01
 UNDO_KEY = "z"
 #: How long, in seconds, the page is given to put a chosen suggestion, or the text typed before, in the field, and the pause between
 #: looks: the page changes the field when it has the mouse press, NVDA reads it a little later.
-_TEXT_WAIT = 0.3
+_TEXT_WAIT = 1 if LINUX else 0.3
 _TEXT_STEP = 0.01
 #: How long, in seconds, Down Arrow waits for the page's suggestions after a choice was taken back (visible.com asks for them 300 ms
 #: after the last change, and its service answers), and the pause between looks. Shorter than _PENDING_SECONDS: the keys pressed

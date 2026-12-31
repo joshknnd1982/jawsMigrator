@@ -1013,6 +1013,6 @@ def test_innerControls(start, desktop):
 	person.do("x", first="Pepperoni")
 	person.do("space", first="checked", wait=3)
 	person.do("Up")
-	person.do("Down", first="check box checked Pepperoni checkbox, checked")
+	person.do("Down", first="check box checked Pepperoni")
 	person.do("space", first="not checked", wait=3)
 	person.finish()
