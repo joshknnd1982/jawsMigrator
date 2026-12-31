@@ -51,7 +51,9 @@ PIECES = {
 		("Keep the notifications Windows and programs send", "Keep the notifications the desktop and programs send"),
 		("Say Edge and Chrome windows and pages as JAWS does", "Say Chrome, Chromium and Edge windows and pages as JAWS does"),
 		("Keep the speech rate, pitch and volume you set, and audio ducking, the same", "Keep the speech rate, pitch and volume you set the same"),
-		('"Say a system &tray icon when you move to it, not each time its program changes it"', '"Say the clock or an icon in MATE\'s panel when you move to it, no&t each time it changes"'),
+		# Alt+O is GTK's own key for OK.
+		("Say a control's type and state &once", "Say a control's type an&d state once"),
+		('"Say a system &tray icon when you move to it, not each time its program changes it"', '"Say a program\'s icon in MATE\'s panel when you move to i&t, not each time the program changes it"'),
 	],
 	"gui/wizard.py": [
 		('Add-ons such as "\n\t\t\t"Custom Browse Mode turn on a profile', 'Some add-ons "\n\t\t\t"turn on a profile'),

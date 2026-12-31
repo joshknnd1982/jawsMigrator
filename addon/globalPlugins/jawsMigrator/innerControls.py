@@ -44,6 +44,8 @@ from __future__ import annotations
 import functools
 import threading
 
+from .system import LINUX
+
 #: The assistant's setting (state.json) that turns this on or off.
 STATE_KEY = "activateInnerControls"
 #: Marks what the assistant put in the place of NVDA's own, and keeps NVDA's.
@@ -142,8 +144,14 @@ def register() -> None:
 		_focusable = State.FOCUSABLE
 		_focused = getattr(State, "FOCUSED", None)
 		_unusable = frozenset(getattr(State, name) for name in ("UNAVAILABLE", "INVISIBLE") if hasattr(State, name))
+		owner = browseMode.BrowseModeTreeInterceptor
+		if LINUX:
+			from .onlinux import web
+
+			# Linda's pages have an activation of their own.
+			owner = web.activatingClass()
 		with _lock:
-			_replace(browseMode.BrowseModeTreeInterceptor, FUNCTION, _activateGuarded)
+			_replace(owner, FUNCTION, _activateGuarded)
 	except Exception:
 		_failure("can't have Space and Enter reach the check box inside a web page's check box")
 

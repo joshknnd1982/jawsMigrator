@@ -24,7 +24,7 @@ env:
   # github.com/sona-linux/Sona, for its window switcher.
   SONA_REV: bcf5d0c38a3af5d242a8866335185d26540fce66
   # ClassicSpeech for Linda, a package of its own, for the test of both together.
-  CLASSIC_SPEECH_REV: 52e8a78c746a8ff776f07b91ecbeae7d3be33ad4
+  CLASSIC_SPEECH_REV: 8ba126621f6e2a301670d0e85ce4b64d450b35db
   # github.com/sona-linux/sona-community, whose flake.lock has a nixpkgs of its own.
   COMMUNITY_REV: e28cb79a74ac72b3d599205abc71c68d9c1fc367
   # Sona's own cache, which has parts of Linda.
@@ -203,7 +203,7 @@ jobs:
       - name: Make Linda ready
         run: |
           cd linda
-          cp ../addon/linux/tests/{lindaRig,madeUpJaws,test_jawsmigrator}.py tests/linux/
+          cp ../addon/linux/tests/{lindaRig,madeUpJaws,trayProgram,test_jawsmigrator}.py tests/linux/
           cp -r ../addon/tests/live_nvda/pages tests/linux/pages
           nix develop . -c bash -c 'meson setup build -Dcldr_data="$LINDA_NVDA_CLDR_DIR" -Dlouis_tables="$LINDA_LOUIS_TABLES_DIR" -Despeak_library="$LINDA_ESPEAK_LIB" -Despeak_data="$LINDA_ESPEAK_DATA_DIR" -Dicu_lib_dir="$LINDA_ICU_LIB_DIR" -Dmathcat_library="$LINDA_MATHCAT_LIB" -Dmathcat_data="$LINDA_MATHCAT_DIR" -Dopenevv_driver="$LINDA_OPENEVV_DRIVER_DIR" -Drig_tests=enabled && meson compile -C build'
       - name: The assistant in Linda

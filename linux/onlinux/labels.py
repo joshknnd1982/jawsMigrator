@@ -38,8 +38,23 @@ def name(window) -> None:
 			for label, control in _pairs(window):
 				ownGui._labelControl(label, control)
 			ownGui._repairLabels(window)
+			_nameTextBoxes(ownGui, window)
 	except Exception:
 		_failure()
+
+
+def _nameTextBoxes(ownGui, window) -> None:
+	"""Linda names each box of text to read after the group around it, as its own windows have no label for one. The
+	assistant's have a label, so that is the name."""
+	import wx
+
+	gtk, waiting = ownGui._gtkCalls(), [window]
+	while waiting:
+		for child in waiting.pop().GetChildren():
+			waiting.append(child)
+			control = getattr(child, "_lindaControl", lambda: None)()
+			if isinstance(control, wx.TextCtrl) and control.HasFlag(wx.TE_READONLY) and isinstance(control.GetParent(), wx.StaticBox):
+				gtk.setAccessibleName(gtk.control(ownGui._widget(control)), child.GetLabelText().rstrip(": "))
 
 
 def _pairs(window) -> list:

@@ -51,8 +51,8 @@ On this computer:
 
 1. Connect the USB drive.
 2. Open the assistant: press Linda+Shift+J, then M.
-3. Press the button Choose a folder, and choose the folder JAWS copy. If you type its place, press Control+L first. When Enter
-   does nothing at the end, press it once more: the first one only closed a list of suggestions.
+3. Press the button Choose a folder, and choose the folder JAWS copy. To type its place, press Control+L first,
+   and press Enter at the end. If the window stays open, press Enter again: each time, it first closes a list of suggestions.
 
 ### A zip file
 
@@ -155,12 +155,13 @@ These are on until you turn them off in Linda's settings, under JAWS Migration A
 - Alt+Left and Alt+Right in a web browser say "Back" and "Forward".
 - Linda's Elements List shows links as JAWS's Links List does. Each of JAWS's list keys opens its own list.
 - Down Arrow goes into the suggestions that an edit field on a web page shows.
+- Space and Enter also work on a check box on a web page that only stands for the real one inside it.
 - The arrow keys stay in an edit field on a web page at its start and end.
 - Tab to a tab or a toolbar button on a web page stays in browse mode.
 - The rate, pitch and volume of the voice are the same in every program.
 - "Linda is ready." is said when Linda has started.
 - Items in lists are said without row and column.
-- In MATE's panel, the clock or an icon is said when you move to it, not each time it changes.
+- A program's icon in MATE's panel is said when you move to it, not each time the program changes it.
 
 "Unloading Linda" at the end is off until you turn it on, or your JAWS settings turn it on.
 
@@ -183,7 +184,6 @@ These correct something that Linda does right by itself:
 - "alert" for an alert with nothing in it.
 - Backspace that says what it deletes in slow programs.
 - Reading by sentence on web pages.
-- Space and Enter on a check box that has the real one inside it.
 - ClassicSpeech's "Page ready" for pages that load before the screen reader is ready.
 
 The assistant does not download or install anything here. A new version comes as a new package, and so does ClassicSpeech.
@@ -225,7 +225,7 @@ it said. The JAWS settings in these tests were made up. Tested were:
 - the assistant's pages in Linda's settings, and its commands
 - web pages in Firefox and in Chromium
 - a Remote Access session in both directions, on one computer
-- the clock in MATE's panel, and Sona's own list of windows
+- a program's icon in MATE's panel, and Sona's own list of windows
 - putting the assistant into Linda and taking it out, with Linda and with Orca
 
 Not tested:

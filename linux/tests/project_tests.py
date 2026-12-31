@@ -58,11 +58,10 @@ LEFT_OFF = {
 	"backspaceEcho": ["test_v113_fixes.BackspaceEchoTests.*"],
 	"emptyAlerts": ["test_v121_alerts.*"],
 	"browseSentences": ["test_v138_browseSentences.*"],
-	"innerControls": ["test_v160_innerControls.*"],
 	"pageReady": ["test_v145_pageReady.*"],
 	# The settings panel hides the check boxes of all these parts, so they can't be checked.
 	"": [f"test_dialogs.SettingsPanelTests.test_{name}*SavedAndApplied" for name in (
-		"activateInnerControls", "backspaceInSlowPrograms", "documentsWithout", "driveLetterLikeJaws", "outlook", "pageReadyForEveryPage", "quickProfileSwitches",
+		"backspaceInSlowPrograms", "documentsWithout", "driveLetterLikeJaws", "outlook", "pageReadyForEveryPage", "quickProfileSwitches",
 		"quietColumnsReviewListBounds", "quietEmptyAlerts", "quietLeftOutlookMessage", "trayEnter", "trayList",
 	)],
 }
@@ -136,6 +135,31 @@ def standIns() -> None:
 
 	wx.Window.GetHandle = handleOf
 
+	class Choice(wx.RadioButton):
+		"""One button of a wx.RadioBox: a window of its own on Windows, and here a part of the box that wx has no window for."""
+
+		def __init__(self, box, index):  # no window is made
+			self.box, self.index = box, index
+
+		def GetLabel(self):
+			return self.box.GetString(self.index)
+
+		def IsShown(self):
+			return self.box.IsShown() and self.box.IsItemShown(self.index)
+
+		def IsThisEnabled(self):
+			return self.box.IsItemEnabled(self.index)
+
+		def GetChildren(self):
+			return ()
+
+	def childrenOf(window):
+		if isinstance(window, wx.RadioBox):
+			if not hasattr(window, "_choices"):
+				window._choices = [Choice(window, index) for index in range(window.GetCount())]
+			return window._choices
+		return window.GetChildren()
+
 	def windowText(handle, buffer, _size):
 		window = byNumber[handle]
 		buffer.value = window.GetTitle() if isinstance(window, wx.TopLevelWindow) else window.GetLabel()
@@ -152,7 +176,7 @@ def standIns() -> None:
 		return (0x10000000 if window.IsShown() else 0) | (0 if window.IsThisEnabled() else 0x08000000) | (9 if isinstance(window, wx.RadioButton) else 0)
 
 	def children(handle, function, value):
-		for child in byNumber[handle].GetChildren():
+		for child in childrenOf(byNumber[handle]):
 			if function(handleOf(child), value):
 				children(handleOf(child), function, value)
 		return 1

@@ -142,12 +142,16 @@ def programTitle(name: str) -> str:
 
 
 def isTrayIcon(obj) -> bool:
-	"""Whether ``obj`` is in MATE's panel, which has the clock, the indicators and the programs' icons there: the panel
-	itself or one of its applets, each a program of its own. The applet with the list of windows is not the tray."""
+	"""Whether ``obj`` is an icon in MATE's panel, where the programs' icons and the indicators are: in the panel itself or
+	in one of its applets, each a program of its own. The clock and the open windows there are toggle buttons."""
+	from controlTypes import Role
+
+	if obj.role == Role.TOGGLEBUTTON:
+		return False
 	name = str(obj.appModule.appName or "").lower()
 	match = _WRAPPED.match(name)
 	name = match.group("name") if match else name
-	return name == "mate-panel" or ("-applet" in name and name != "wnck-applet")
+	return name == "mate-panel" or "-applet" in name
 
 
 def isSwitcherItem(obj) -> bool:

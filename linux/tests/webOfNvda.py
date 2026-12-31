@@ -17,6 +17,12 @@ def pageClass():
 	return browseMode.BrowseModeDocumentTreeInterceptor
 
 
+def activatingClass():
+	import browseMode
+
+	return browseMode.BrowseModeTreeInterceptor
+
+
 def textClass():
 	from virtualBuffers.gecko_ia2 import Gecko_ia2_TextInfo
 
@@ -63,6 +69,11 @@ def identity(obj):
 
 
 def readText(field) -> str | None:
+	try:
+		if field.value is not None:
+			return str(field.value)
+	except Exception:
+		pass
 	try:
 		value = field.IAccessibleObject.accValue[field.IAccessibleChildID]
 	except Exception:

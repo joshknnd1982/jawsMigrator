@@ -57,7 +57,6 @@ LEFT_OFF = {
 	"backspaceEcho": ("Backspace that says what it deletes in slow programs", NOT_NEEDED, "Linda says the deleted character when the program tells it of the change, however late."),
 	"emptyAlerts": ('no word for an alert with nothing in it', NOT_NEEDED, "Linda says nothing for one."),
 	"browseSentences": ("reading by sentence on web pages", NOT_NEEDED, "Linda's browse mode has sentences."),
-	"innerControls": ("Space and Enter on a check box that has the real one inside it", NOT_NEEDED, "Linda activates the control through the browser."),
 	"pageReady": (
 		'ClassicSpeech\'s "Page ready" for pages that load before the screen reader is ready', NOT_NEEDED,
 		"ClassicSpeech for Linda finds out by itself that a page has loaded.",
@@ -80,7 +79,7 @@ _NAMES = {
 #: The settings panel's check boxes of these parts (gui/settingsPanel.py), which are hidden.
 CHECK_BOXES = (
 	"trayEnter", "trayList", "trayListReveal", "backFromTaskbar", "driveLetter", "backspaceSlow", "documentsUnpolled",
-	"documentsNoValue", "innerChecks", "quietEmptyAlerts", "outlookLeftMessage", "outlookNoPages", "outlookPictures", "outlookAsJaws",
+	"documentsNoValue", "quietEmptyAlerts", "outlookLeftMessage", "outlookNoPages", "outlookPictures", "outlookAsJaws",
 	"outlookReadOnOpen", "outlookStatusBar", "quietListBounds", "quickProfileSwitches", "pageReadyForEveryPage",
 )
 

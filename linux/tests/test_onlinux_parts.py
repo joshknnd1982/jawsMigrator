@@ -147,9 +147,12 @@ class Desktop(unittest.TestCase):
 			self.assertEqual({command: title for command, (title, _words) in desktop.readTitles([folder, os.path.join(folder, "none")]).items()}, {"libreoffice": "LibreOffice", "notes-app": "Notes"})
 
 	def test_the_tray_of_mate(self):
-		for name, tray in (("mate-panel", True), (".clock-applet-wrapped", True), ("wnck-applet", False), ("pluma", False)):
-			with self.subTest(name):
-				self.assertIs(desktop.isTrayIcon(types.SimpleNamespace(appModule=types.SimpleNamespace(appName=name))), tray)
+		for name, role, tray in (
+			("mate-panel", "button", True), (".mate-indicator-applet-complete-wrapped", "menuItem", True),
+			("mate-panel", "toggleButton", False), ("pluma", "button", False),
+		):
+			with self.subTest(name, role=role), mock.patch.dict(sys.modules, controlTypes=types.SimpleNamespace(Role=types.SimpleNamespace(TOGGLEBUTTON="toggleButton"))):
+				self.assertIs(desktop.isTrayIcon(types.SimpleNamespace(role=role, appModule=types.SimpleNamespace(appName=name))), tray)
 
 	def test_the_window_switcher(self):
 		def line(listName, window):

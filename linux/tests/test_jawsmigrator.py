@@ -196,15 +196,23 @@ def chooseFile(person, key, path):
 	person.type(str(path))
 	time.sleep(1)
 	mark = person.mark()
-	person.do("Return", wait=2)
-	if person.window()[0].startswith("Choose the "):
-		# GTK had its list of suggestions open, and the first Enter only closes that.
-		person.do("Return")
+	for _ in range(5):
+		# While GTK's list of suggestions is open, Enter only closes that. A folder brings the list of what is in it.
+		person.do("Return", wait=2)
+		print("The window:", person.window())
+		if not (person.window()[0] or "").startswith("Choose the "):
+			break
+	else:
+		pytest.fail(f"the file dialog did not close: {person.window()}")
 	return person.after(mark, "What was found there", "Found", timeout=30, wait=1.5)
 
 
 def through(person, title, key="alt+n", *, tour=True, names=()):
+	wrong = len(person.wrong)
 	said = person.do(key, first=title, timeout=60, wait=1.5)
+	if len(person.wrong) > wrong:
+		# There is no next step to go on with.
+		person.finish()
 	if tour:
 		person.tour("Next", "Back", "Cancel", *names)
 	return said
@@ -238,7 +246,7 @@ def migrate(person, *, tour=True, profile=False, classicSpeech=False):
 	person.do("alt+m", first="Finished", timeout=180, wait=2)
 	print(*person.texts(), sep="\n")
 	if tour:
-		person.tour("Open the migration report", "Open the folder with the migration's files", "Restart Linda now", "Close")
+		person.tour("Open the migration report", "Open the folder with the migration's files", "Close")
 
 
 def report(person):
@@ -365,8 +373,8 @@ def test_fromAZip(start, tmp_path):
 	openAssistant(person)
 	chooseFile(person, "alt+z", path)
 	migrate(person, tour=False, profile=True)
+	person.do("alt+c", wait=3)
 	person.check(before == path.read_bytes(), "the zip file was changed")
-	person.restart("alt+l")
 	person.finish()
 	person = start(person)
 	print(person.run("import config\nresult = [profile.name for profile in config.conf.profiles]"))
@@ -380,6 +388,7 @@ def test_fromAWindowsDrive(start):
 	"""A Windows drive (NTFS) that is open on this computer: the first step has it at once."""
 	person = start()
 	openAssistant(person)
+	person.do("Tab")
 	person.do("alt+j", first="Ann")
 	person.do("alt+g", first="found", wait=2)
 	through(person, "System check")
@@ -408,7 +417,7 @@ def test_withClassicSpeech(start, tmp_path, desktop):
 	openAssistant(person, offer=False)
 	chooseFile(person, "alt+f", folder)
 	migrate(person, tour=False, classicSpeech=True)
-	person.do("alt+c", wait=3)
+	person.restart("alt+l")
 	person.finish()
 	schemes = person.settings / "ClassicSpeech" / "Schemes"
 	print(*sorted(str(path.relative_to(schemes.parent)) for path in schemes.parent.rglob("*") if path.is_file()), sep="\n")
@@ -601,7 +610,12 @@ def test_remoteAccess(start):
 		import threading
 		from _remoteClient.server import LocalRelayServer
 		import builtins
-		builtins.rigRelay = LocalRelayServer({port}, "rigchannel")
+
+		# Linda's own server has one key. This one takes every key, as a server on the internet does.
+		class AnyKey(str):
+			def __ne__(self, other):
+				return False
+		builtins.rigRelay = LocalRelayServer({port}, AnyKey("rigchannel"))
 		threading.Thread(target=builtins.rigRelay.run, daemon=True).start()
 		result = True
 	""")
@@ -652,41 +666,44 @@ def test_remoteAccess(start):
 
 
 def test_thePanel(start, desktop):
-	"""The clock in MATE's panel, which changes every second here: said when the person comes to it, and not again."""
+	"""A program's icon in MATE's panel, whose name changes every two seconds: said when the person comes to it, not again."""
 	person = start()
-	settings = person.folder / "panel" / "glib-2.0" / "settings"
-	settings.mkdir(parents=True)
-	(settings / "keyfile").write_text("[org/mate/panel/objects/clock/prefs]\nshow-seconds=true\nformat='24-hour'\n", encoding="utf-8")
-	with open(person.folder / "panel.txt", "w") as log:
-		panel = subprocess.Popen(["mate-panel", "--replace"], env=dict(os.environ, GSETTINGS_BACKEND="keyfile", XDG_CONFIG_HOME=str(person.folder / "panel")), stdout=log, stderr=log)
+	(person.folder / "panel").mkdir()
+	started = []
+
+	def launch(name, *command):
+		with open(person.folder / f"{name}.txt", "w") as log:
+			started.append((name, subprocess.Popen(command, env=dict(os.environ, GSETTINGS_BACKEND="memory", XDG_CONFIG_HOME=str(person.folder / "panel")), stdout=log, stderr=log)))
 	focus = "import api\nf = api.getFocusObject()\nresult = [f.appModule.appName, str(f.role), f.name]"
 	try:
-		time.sleep(10)
-		person.do("control+alt+Tab", wait=3)
+		launch("panel", "mate-panel", "--replace")
+		launch("tray", "python3", str(Path(__file__).with_name("trayProgram.py")))
+		time.sleep(12)
 		found = None
-		for key in ("", *["Tab"] * 12, "control+alt+Tab", *["Tab"] * 8):
-			if key:
-				person.do(key, wait=0.6, timeout=5)
+		for key in ("control+alt+Tab", *["Tab"] * 6, "control+alt+Tab", *["Tab", "Right", "Right"] * 5):
+			person.do(key, wait=0.6, timeout=5)
 			here = person.run(focus)
 			print("   ", here)
-			if "clock" in here[0] or re.search(r"\d\d:\d\d:\d\d", str(here[2])):
+			if "Temperature" in str(here[2]):
 				found = here
 				break
-		if person.check(found, "no way to the clock"):
+		if person.check(found, "no way to the program's icon"):
 			mark = person.mark()
-			time.sleep(4)
+			time.sleep(6)
 			now = person.run(focus)
-			person.check(now[2] != found[2], f"the clock stands still: {found} {now}")
-			person.check(not person.speech(mark), f"the clock is said again and again: {person.speech(mark)}")
+			person.check(now[2] != found[2], f"the icon's name stands still: {found} {now}")
+			person.check(not person.speech(mark), f"the icon is said again and again: {person.speech(mark)}")
+			person.do("Insert+Tab", first="Temperature")
 			person.run("import sys\nsys.modules['globalPlugins.jawsMigrator.trayChanges'].unregister()\nresult = True")
 			mark = person.mark()
-			time.sleep(4)
+			time.sleep(6)
 			print("Without the assistant:", person.speech(mark))
-			person.check(len(person.speech(mark)) > 1, "Linda does not say the clock's changes, so nothing is to be mended")
+			person.check(len(person.speech(mark)) > 1, "Linda does not say the changes, so nothing is to be mended")
 	finally:
-		panel.terminate()
-		panel.wait(10)
-		print((person.folder / "panel.txt").read_text(errors="replace")[-3000:])
+		for name, process in reversed(started):
+			process.terminate()
+			process.wait(10)
+			print(name, (person.folder / f"{name}.txt").read_text(errors="replace")[-2000:])
 	person.finish()
 
 
@@ -711,6 +728,8 @@ def test_theExit(start):
 def test_theSwitcher(start, desktop):
 	"""Sona's own window switcher, which Alt+Tab opens there: each window by its name, without "1 of 2", as JAWS says it."""
 	person = start()
+	second = subprocess.Popen(desktop.fixture("gtkFixture"), stdout=subprocess.DEVNULL)
+	time.sleep(5)
 	libraries = os.pathsep.join(filter(None, (os.environ["WNCK"], os.environ.get("GI_TYPELIB_PATH"))))
 	with open(person.folder / "switcher.txt", "w") as log:
 		switcher = subprocess.Popen(["python3", str(Path(__file__).with_name("sona-switch")), "show"], env=dict(os.environ, GI_TYPELIB_PATH=libraries), stdout=log, stderr=log)
@@ -724,9 +743,12 @@ def test_theSwitcher(start, desktop):
 		# Linda+Tab still says it.
 		person.do("Insert+Tab")
 		person.run("import sys\nsys.modules['globalPlugins.jawsMigrator.listPosition'].unregister()\nresult = True")
-		person.do("Up", "Down", wait=1.5)
+		said = person.do("Down", wait=1) + person.do("Down", wait=1)
+		person.check(" of 2" in said, f"Linda does not say the positions, so nothing is to be mended: {said}")
 		person.do("Escape", wait=1.5)
 	finally:
+		second.kill()
+		second.wait(10)
 		switcher.terminate()
 		switcher.wait(10)
 		print((person.folder / "switcher.txt").read_text(errors="replace")[-3000:])
@@ -812,16 +834,15 @@ def web(person, desktop, browser):
 	person.do("Escape")
 	print("- alerts")
 	person.do("control+End")
-	person.do("shift+b", first="Full alert")
 	person.do("shift+b", first="Empty alert")
 	said = person.do("Return", wait=2)
 	person.check("alert" not in said.replace("empty alert", ""), f"an empty alert is said: {said}")
 	person.do("b", first="Full alert")
 	person.do("Return", first="Saved", wait=2)
 	print("- the lists")
-	for key, words in (("Insert+F7", "Links"), ("Insert+F6", "Heading"), ("Insert+F5", "")):
-		person.do(key, wait=3, **({"first": words} if words else {}))
-		person.do("Down")
+	for key, words in (("Insert+F7", "Links"), ("Insert+F6", "Heading"), ("Insert+F5", "Form Field")):
+		person.do(key, wait=3, first=words)
+		person.do("Up")
 		person.tour()
 		person.do("Escape", wait=1.5)
 	print("- another page, back and forward")
@@ -870,7 +891,8 @@ def chromium(desktop, page):
 
 @pytest.mark.parametrize("browser", [firefox, chromium], ids=["firefox", "chromium"])
 def test_theWeb(start, desktop, browser):
-	person = start()
+	# JAWS's keys for its lists of headings and form fields, as the migration writes them.
+	person = start(files={**state(), "gestures.ini": "[browseMode.BrowseModeTreeInterceptor]\n\telementsList = kb:NVDA+f6, kb:NVDA+f5\n"})
 	web(person, desktop, browser)
 	person.finish()
 
@@ -906,7 +928,7 @@ def test_theSuggestions(start, desktop, browser):
 
 
 def test_innerControls(start, desktop):
-	"""A check box with the real one inside it, on the project's stand-in for pizzahut.com: Linda checks it by itself."""
+	"""A check box that only stands for the real one inside it, on the project's stand-in for pizzahut.com."""
 	person = start()
 	page = person.folder / "pizza.html"
 	page.write_bytes((PROJECT / "pizzahut.html").read_bytes())
@@ -917,8 +939,8 @@ def test_innerControls(start, desktop):
 	person.do("x", first="Garlic")
 	person.do("space", first="checked", wait=2)
 	person.do("x", first="Pepperoni")
-	said = person.do("space", wait=3)
+	person.do("space", first="checked", wait=3)
 	person.do("Up")
-	person.do("Down")
-	print("Pepperoni after the space bar:", said)
+	person.do("Down", first="check box checked Pepperoni checkbox, checked")
+	person.do("space", first="not checked", wait=3)
 	person.finish()

@@ -29,6 +29,11 @@ def pageClass():
 	return getattr(importlib.import_module(MODULE), PAGE_CLASS)
 
 
+def activatingClass():
+	"""The class whose ``_activateNVDAObject`` Space and Enter call on a page."""
+	return pageClass()
+
+
 def textClass():
 	"""The class of a page's text in Linda's browse mode (an ImportError or AttributeError where there is none)."""
 	import importlib

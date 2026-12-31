@@ -846,6 +846,10 @@ def _each(choice):
 
 def _textOf(field):
 	"""What an edit field holds, as NVDA reads it from the page; None where it can't be read, and where it holds nothing (see _readText)."""
+	if LINUX:
+		from .onlinux import web
+
+		return web.readText(field) or None
 	try:
 		value = field.value
 	except Exception:
