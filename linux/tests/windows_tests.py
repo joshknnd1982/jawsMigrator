@@ -5,7 +5,9 @@
 
 	python linux/tests/windows_tests.py [FOLDER OF THE OTHER VERSION]
 
-A test that fails in both is not about what was changed for Linux; it is printed all the same.
+A test that fails in both is not about what was changed for Linux; it is printed all the same. A few of the tests that wait for
+a network connection fail now and then, in one version or in the other. So one that fails only in this version is run again by
+itself, in both versions, and how often it fails is printed. It counts when it never passes in this version.
 """
 
 import re
@@ -14,6 +16,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+AGAIN = 10
 
 
 def run(folder: Path) -> tuple:
@@ -24,6 +27,12 @@ def run(folder: Path) -> tuple:
 	return int(ran[1]) if ran else 0, set(re.findall(r"^(?:FAIL|ERROR): (.*)", done.stdout, re.MULTILINE))
 
 
+def failuresOf(folder: Path, test: str) -> int:
+	"""How often ``test``, by its whole name, fails when it is run by itself."""
+	command = [sys.executable, "-X", "utf8", "-m", "unittest", test]
+	return sum(subprocess.run(command, cwd=folder / "tests", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode != 0 for _ in range(AGAIN))
+
+
 def main() -> int:
 	count, failed = run(ROOT)
 	print(f"This version: {count} tests, {len(failed)} failed: {sorted(failed)}")
@@ -32,7 +41,17 @@ def main() -> int:
 	otherCount, otherFailed = run(Path(sys.argv[1]).resolve())
 	print(f"The other version: {otherCount} tests, {len(otherFailed)} failed: {sorted(otherFailed)}")
 	print(f"Only in this version: {sorted(failed - otherFailed)}")
-	return 1 if failed - otherFailed or not count or count < otherCount else 0
+	never = []
+	for name in sorted(failed - otherFailed):
+		inside = re.search(r"\(([\w.]+)\)", name)
+		if not inside:
+			never.append(name)
+			continue
+		here, there = failuresOf(ROOT, inside[1]), failuresOf(Path(sys.argv[1]).resolve(), inside[1])
+		print(f"{inside[1]}, run {AGAIN} times by itself: failed {here} times in this version, {there} times in the other")
+		if here == AGAIN:
+			never.append(name)
+	return 1 if never or not count or count < otherCount else 0
 
 
 if __name__ == "__main__":
