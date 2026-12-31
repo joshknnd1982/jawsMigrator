@@ -427,7 +427,8 @@ def test_fromAFolder(start, tmp_path):
 	person.do("control+a", wait=0.3)
 	mark = person.mark()
 	person.type("ab ")
-	person.after(mark, "typed ab, where JAWS now says characters and words", ("a", "b", "ab"))
+	# The a waits behind "selection removed", and the next key cuts it off, as Linda does while a person types.
+	person.after(mark, "typed ab, where Linda now says characters and words", ("b", "ab"))
 	person.finish(last=False)
 
 	# Back to Linda as it was.
