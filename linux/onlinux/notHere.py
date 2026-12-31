@@ -36,7 +36,3 @@ def commands(scripts: dict) -> None:
 	for name, (module, className, script, _description) in list(scripts.items()):
 		if script == "recognizeWithUwpOcr":
 			scripts[name] = (module, className, "recognizeWithTesseractOcr", "Recognize the navigator object's content (the focus by default) with Tesseract OCR")
-
-
-#: Why, for the report's list of JAWS commands without an equivalent.
-COMMAND_REASONS = {"toggleaudioducking": DUCKING}

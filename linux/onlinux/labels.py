@@ -13,6 +13,9 @@ control.
 
 from __future__ import annotations
 
+#: GTK has shown a window's controls by then, in milliseconds.
+SHOWN_AFTER = 300
+
 _failed = False
 
 
@@ -32,21 +35,46 @@ def name(window) -> None:
 		from linuxPlatform import ownGui
 
 		if window:
+			for label, control in _pairs(window):
+				ownGui._labelControl(label, control)
 			ownGui._repairLabels(window)
 	except Exception:
 		_failure()
 
 
+def _pairs(window) -> list:
+	"""Each label with an access key, and the control made after it, that are not paired yet. Otherwise the key goes to
+	the frame around a list or a box of several lines, where the arrow keys do nothing."""
+	import wx
+
+	found, waiting = [], [window]
+	while waiting:
+		for child in waiting.pop().GetChildren():
+			waiting.append(child)
+			if isinstance(child, wx.StaticText) and "&" in child.GetLabel().replace("&&", "") and not hasattr(child, "_lindaControl"):
+				control = child.GetNextSibling()
+				if control is not None and not isinstance(control, (wx.StaticText, wx.StaticBox, wx.StaticLine)):
+					found.append((child, control))
+	return found
+
+
 def watch(window) -> None:
-	"""Name the controls of a window now and whenever it comes to the front."""
+	"""Name the controls of a window now, once GTK has shown them, and whenever the window comes to the front."""
 	import wx
 
 	name(window)
+	# wxPython pairs the labels again as GTK first shows a control, which happens only after this.
+	for later in (1, SHOWN_AFTER):
+		wx.CallLater(later, name, window)
+	if getattr(window, "_namesItsControls", False):
+		return
+	window._namesItsControls = True
 
 	def onActivate(event):
 		event.Skip()
 		if event.GetActive():
 			name(window)
+			wx.CallAfter(name, window)
 
 	window.Bind(wx.EVT_ACTIVATE, onActivate)
 

@@ -290,7 +290,8 @@ def _showViewer() -> None:
 	viewer = _viewerClass()(mainFrame(), text())
 	_viewer = viewer
 	# Before the window shows: NVDA makes its objects for it once it has the focus.
-	_viewerHandles = (viewer.GetHandle(), viewer.text.GetHandle())
+	# A window on Linux has no such number, or none before it shows, so there it is the window itself.
+	_viewerHandles = (viewer, viewer.text) if system.LINUX else (viewer.GetHandle(), viewer.text.GetHandle())
 	# As NVDA opens its own Settings dialogs: prePopup lets the window come in front of the program you were in.
 	prePopup()
 	try:
@@ -474,7 +475,8 @@ def _viewerClass():
 			self.text.ShowPosition(self.text.GetInsertionPoint())
 
 		def _onActivate(self, event):
-			_setViewerActive(event.GetActive())
+			# GTK may tell of it only after the window was closed, and then nothing would be kept any more.
+			_setViewerActive(event.GetActive() and (_viewer is self or not system.LINUX))
 			event.Skip()
 
 		def _onCopy(self, event):

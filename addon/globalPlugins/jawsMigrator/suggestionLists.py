@@ -1482,6 +1482,10 @@ def _overlayClass():
 				# No description, as NVDA's scripts that may send a key on have none (see _down).
 				_down(gesture)
 
+		if LINUX:
+			from .onlinux import keys
+
+			SuggestingField = keys.keepFromPage(SuggestingField, (*_COMMANDS, "control+z"))
 		_overlay = SuggestingField
 	return _overlay
 

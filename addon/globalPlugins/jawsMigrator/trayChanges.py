@@ -25,6 +25,8 @@ from __future__ import annotations
 
 import time
 
+from . import system
+
 #: The assistant's setting (state.json) that turns this on or off.
 STATE_KEY = "quietTrayIconChanges"
 #: The windows the system tray is in: the taskbar, the taskbar on another monitor, and the window of
@@ -128,6 +130,10 @@ def noteGesture(gesture=None) -> bool:
 
 def isTrayIcon(obj) -> bool:
 	"""Whether ``obj`` is in the system tray: a program's icon, the clock, or one of the tray's own buttons."""
+	if system.LINUX:
+		from .onlinux import desktop
+
+		return desktop.isTrayIcon(obj)
 	import winUser
 
 	window = obj.windowHandle

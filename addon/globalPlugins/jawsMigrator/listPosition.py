@@ -112,6 +112,10 @@ def isRegistered() -> bool:
 
 def _isAltTabItem(obj) -> bool:
 	"""Whether ``obj`` is an item of Alt+Tab's list of windows, as NVDA's own File Explorer support tells."""
+	if system.LINUX:
+		from .onlinux import desktop
+
+		return desktop.isSwitcherItem(obj)
 	return any(cls.__name__ == ALT_TAB_CLASS for cls in type(obj).__mro__)
 
 

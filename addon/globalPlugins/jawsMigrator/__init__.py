@@ -2015,6 +2015,11 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		if self._secure:
 			return
 		self._layerActive = True
+		if system.LINUX:
+			from .onlinux import keys
+
+			# Without this, a key that is no command of the layer would go to the program too.
+			self.bindGestures(keys.everyKey("layerUnknown"))
 		self.bindGestures(LAYER_GESTURES)
 		# The sound JAWS plays when a layered keystroke starts (Insert+Space), or a beep where JAWS has none.
 		if not self._playLayerSound():

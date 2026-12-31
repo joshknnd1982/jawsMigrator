@@ -30,7 +30,7 @@ import words  # noqa: E402
 
 nvdaStubs.install()
 
-desktop, eloquence, leftOff, notifications = (importlib.import_module(f"jawsMigrator.onlinux.{name}") for name in ("desktop", "eloquence", "leftOff", "notifications"))
+desktop, eloquence, keys, leftOff, notifications = (importlib.import_module(f"jawsMigrator.onlinux.{name}") for name in ("desktop", "eloquence", "keys", "leftOff", "notifications"))
 
 EVV = {f"{language}:{person}": (f"{name} - {who}", code) for language, name, code in ((65536, "US English", "en_US"), (65537, "UK English", "en_GB"), (262144, "German", "de_DE")) for person, who in enumerate(("Reed", "Shelley", "Bobby", "Rocko", "Glen", "Sandy", "Grandma", "Grandpa"), 1)}
 
@@ -76,12 +76,43 @@ class Voices(unittest.TestCase):
 		self.assertFalse(eloquence.isOpenEvv({}))
 
 
+class Keys(unittest.TestCase):
+	"""onlinux/keys.py: the keys Linda holds back."""
+
+	class Field:
+		def script_own(self, gesture):
+			return "own"
+
+		def getScript(self, gesture):
+			return {"down": self.script_own, "enter": getattr(self, "script_heldBack", None)}.get(gesture)
+
+	def test_a_key_that_is_only_held_back_has_no_script(self):
+		Field = type("Field", (self.Field,), {})
+		keys.keepFromPage(Field, ("downArrow", "enter", "control+z"))
+		self.assertTrue(Field.keepsGesturesFromApplication)
+		self.assertEqual(Field._Field__gestures, {"kb:downArrow": "heldBack", "kb:enter": "heldBack", "kb:control+z": "heldBack"})
+		field = Field()
+		self.assertEqual(field.getScript("down")(None), "own")
+		self.assertIsNone(field.getScript("enter"))
+		self.assertIsNone(field.getScript("x"))
+
+	def test_every_key_of_the_layer(self):
+		found = keys.everyKey("layerUnknown")
+		self.assertEqual(set(found.values()), {"layerUnknown"})
+		for key in ("kb:q", "kb:shift+q", "kb:control+q", "kb:space", "kb:f12", "kb:escape"):
+			self.assertIn(key, found)
+
+
 class LeftOff(unittest.TestCase):
 	def test_every_part_has_a_reason_and_a_file(self):
 		for name, (what, kind, reason) in leftOff.LEFT_OFF.items():
 			self.assertTrue((PROGRAM / f"{name}.py").is_file(), name)
 			self.assertIn(kind, (leftOff.WINDOWS, leftOff.NOT_NEEDED))
 			self.assertTrue(what and reason.endswith("."), name)
+			part = leftOff.standIn("jawsMigrator", name)
+			self.assertIs(part.isRegistered(), False)
+			for each in (part.wanted, part.register, part.unregister):
+				self.assertTrue(callable(each))
 
 	def test_what_the_others_ask_of_a_part_is_there(self):
 		"""The stand-ins have every name that the plugin and the shared modules use of the parts that are left off."""
@@ -114,6 +145,32 @@ class Desktop(unittest.TestCase):
 			}.items():
 				Path(folder, name).write_text(text, encoding="utf-8")
 			self.assertEqual({command: title for command, (title, _words) in desktop.readTitles([folder, os.path.join(folder, "none")]).items()}, {"libreoffice": "LibreOffice", "notes-app": "Notes"})
+
+	def test_the_tray_of_mate(self):
+		for name, tray in (("mate-panel", True), (".clock-applet-wrapped", True), ("wnck-applet", False), ("pluma", False)):
+			with self.subTest(name):
+				self.assertIs(desktop.isTrayIcon(types.SimpleNamespace(appModule=types.SimpleNamespace(appName=name))), tray)
+
+	def test_the_window_switcher(self):
+		def line(listName, window):
+			with mock.patch.dict(sys.modules, api=types.SimpleNamespace(getForegroundObject=lambda: types.SimpleNamespace(name=window))):
+				return desktop.isSwitcherItem(types.SimpleNamespace(parent=types.SimpleNamespace(name=listName)))
+		self.assertTrue(line("Open windows", "Windows"))
+		self.assertFalse(line("Open windows", "Notes"))
+		self.assertFalse(line("Fruit", "Windows"))
+
+	def test_a_programs_version(self):
+		appVersion, system = importlib.import_module("jawsMigrator.appVersion"), importlib.import_module("jawsMigrator.system")
+		titles = {"firefox": ("Firefox Web Browser", 1), "libreoffice": ("LibreOffice", 1)}
+		with mock.patch.object(system, "LINUX", True), mock.patch.object(desktop, "_titles", titles), mock.patch.object(desktop, "isLinda", return_value=False):
+			for name, product, version, said in (
+				("firefox", "firefox", "140.0", "Firefox Web Browser Version 140.0"),
+				# A program that no package tells about: its own name, and no version made up.
+				("outlook", "", "", "outlook Version unknown"),
+				("soffice.bin", "libreoffice", "25.2", "LibreOffice Version 25.2"),
+			):
+				module = types.SimpleNamespace(appName=name, productName=product, productVersion=version, processID=1)
+				self.assertEqual(appVersion.programVersion(module), said)
 
 	def test_the_same_programs_here(self):
 		self.assertEqual(desktop.namesHere(["chrome", "winword", "soffice"]), ["chrome", "chromium", "winword", "soffice", "soffice.bin"])

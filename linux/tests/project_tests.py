@@ -31,7 +31,7 @@ LEFT_OFF = {
 		"test_v150_quickSettingsFollowUp.ReadingOnOpenTests.*", "test_v150_quickSettingsFollowUp.SpaceInTheTreeTests.test_theTestersMessageAutomaticallyReadInOutlook",
 		"test_v142_quickSettings.ChoiceTests.test_everyChoiceSetsSomething", "test_v142_quickSettings.ChoiceTests.test_messagesAutomaticallyReadIsTheAssistants",
 		"test_v142_quickSettings.ChoiceTests.test_twoChoicesAreNeverTheSameUnlessJawsHasOneWordForTwo", "test_v142_quickSettings.LiveJawsTests.test_outlookModern*",
-		"test_v142_quickSettings.SavingTests.test_*essage*",
+		"test_v142_quickSettings.SavingTests.test_*essage*", "test_v142_quickSettings.SavingTests.test_theAssistantsOwnSettingIsSavedInItsState",
 	],
 	"outlookStatusBar": ["test_v129_outlookStatusBar.*"],
 	"outlookFocus": ["test_v111_fixes.OutlookFocusTests.*"],
@@ -42,16 +42,16 @@ LEFT_OFF = {
 	],
 	"startupFocus": ["test_v118_fixes.StartupFocusTests.*", "test_v128_startupFocus.StartTests.*"],
 	"trayEnter": ["test_v161_trayEnter.*"],
-	"trayChanges": ["test_v19_fixes.TrayTests.*"],
 	"trayList": ["test_v162_trayList.*", "test_v163_trayListReveal.*"],
 	"edgeAnnouncements": ["test_v138_edgeAnnouncements.*"],
-	"documentPolling": ["test_v115_documents.*", "test_v138_dialogText.*"],
+	"documentPolling": ["test_v115_documents.*", "test_v138_dialogText.*", "test_v140_speechHistoryOpening.OpeningTests.*"],
 	"listBounds": ["test_v124_listBounds.*"],
 	"profileSwitches": ["test_v134_profileSwitches.*", "test_v135_emoticonsFixed.*"],
 	"documentValues": ["test_v123_documentValues.*"],
 	"typingWatch": ["test_v119_fixes.TypingTests.*"],
 	"duckingToggle": [
-		"test_v139_notificationHistory.DuckingTests.*", "test_v139_notificationHistory.CommandTests.test_*uck*", "test_v156_evenSpeech.DuckingTests.*",
+		"test_v139_notificationHistory.DuckingTests.*", "test_v139_notificationHistory.CommandTests.test_*uck*",
+		"test_v139_notificationHistory.CommandTests.test_theLayersKeys", "test_v156_evenSpeech.DuckingTests.*",
 		# The help of the keys after NVDA+Shift+J, word for word, with that key in it.
 		"test_v136_layerHelp.TheHelp*",
 	],
@@ -63,14 +63,41 @@ LEFT_OFF = {
 	# The settings panel hides the check boxes of all these parts, so they can't be checked.
 	"": [f"test_dialogs.SettingsPanelTests.test_{name}*SavedAndApplied" for name in (
 		"activateInnerControls", "backspaceInSlowPrograms", "documentsWithout", "driveLetterLikeJaws", "outlook", "pageReadyForEveryPage", "quickProfileSwitches",
-		"quietColumnsReviewListBounds", "quietEmptyAlerts", "quietLeftOutlookMessage", "quietTrayIcons", "trayEnter", "trayList",
+		"quietColumnsReviewListBounds", "quietEmptyAlerts", "quietLeftOutlookMessage", "trayEnter", "trayList",
 	)],
 }
 
 #: The other tests that are not for Linux: ``{the reason: names of tests}``
 NOT_HERE = {
+	"It is about the windows that Windows has its system tray in. Here it is MATE's panel (test_jawsmigrator.py).": ["test_v19_fixes.TrayTests.*"],
 	"It is about a window of File Explorer. The file manager here is Caja (test_jawsmigrator.py).": ["test_v114_fixes.ListPositionTests.*"],
-	"Linda ends in another way than NVDA on Windows (test_jawsmigrator.py).": ["test_v137_exitMessage.ExitTests.*", "test_v137_exitMessage.ExitDialogTests.*"],
+	"Linda ends in another way than NVDA on Windows (test_jawsmigrator.py).": [
+		"test_v137_exitMessage.ExitTests.*", "test_v137_exitMessage.ExitDialogTests.*", "test_v137_exitMessage.NvdasSpeechTests.test_aKeyStopsItAndExits",
+		"test_v137_exitMessage.NvdasSpeechTests.test_nvdasMenusExitIsSaidAgainAfterTheForegroundComesBack",
+		"test_v137_exitMessage.NvdasSpeechTests.test_theExitKeySaysItToTheEndThenExits",
+	],
+	"It reads the Elements List through Windows's own accessibility, MSAA (test_jawsmigrator.py does it in Linda).": [
+		"test_v119_fixes.LevelTests.*", "test_v120_fixes.RefilledListTests.*",
+	],
+	"It reads a text box with messages of Windows (test_jawsmigrator.py does it in Linda).": [
+		"test_v129_speechHistory.ViewerTests.test_500LongLines", "test_v129_speechHistory.ViewerTests.test_hAgainShowsWhatIsNewInTheSameWindow",
+		"test_v129_speechHistory.ViewerTests.test_hShowsItOnTheMostRecentLine", "test_v140_speechHistoryOpening.RealWindowTests.test_itsTextBoxIsAWin32TextField",
+	],
+	"It is about the numbers that Windows gives its windows. Here the assistant knows the window itself.": [
+		"test_v140_speechHistoryOpening.RealWindowTests.test_theWindowsHandlesWhileItIsOpen", "test_v140_speechHistoryOpening.RealWindowTests.test_knownBeforeTheWindowShows",
+	],
+	"It reads Windows's own clipboard, where lines end in another way (test_jawsmigrator.py does it in Linda).": [
+		"test_v129_speechHistory.CommandTests.test_controlHCopiesAllOfItOneLineEach", "test_v129_speechHistory.ViewerTests.test_copyAllAndClear",
+		"test_v130_appVersion.CommandTests.test_copy", "test_v130_appVersion.KeyTests.test_nvdasKeyStaysNvdas",
+	],
+	"It asks Windows for the keyboard layout (test_jawsmigrator.py presses the key in Linda).": ["test_v129_speechHistory.JawsTests.test_questionMarkIsSlashWithShiftInNvda"],
+	"It finds the documents folder through Windows and its registry (test_jawsmigrator.py does it in Linda).": ["test_v121_logZip"],
+	"It is about the version of Outlook or of Windows's own programs, which Windows tells. Here the package tells it (test_onlinux_parts.py).": [
+		"test_v130_appVersion.CommandTests.test_aSecureScreen", "test_v130_appVersion.CommandTests.test_oncePressedSaysTheVersion",
+		"test_v130_appVersion.KeyTests.test_takingNvdasKeys", "test_v130_appVersion.NewKeysTests.test_aMigrationThatTookNvdasKeys",
+		"test_v130_appVersion.RealProgramTests.*", "test_v130_appVersion.TesterTests.*",
+		"test_v132_inactiveKeys.TestersNvdaTests.test_aBindingForTheLaptopLayoutOnly", "test_v132_inactiveKeys.TestersNvdaTests.test_afterTheUpdate",
+	],
 	"Linda's own class has these methods, and the assistant goes on to them.": ["test_v134_pageFirstLine.*.test_aClassWithItsOwnIsLeftAlone", "test_v136_firstLine.*.test_aClassWithItsOwnIsLeftAlone"],
 	"It counts the browsers, and Chromium is one more here.": ["test_v136_backForward.*.test_browsers", "test_integration_fixes.AppProfileTests.test_only_programs_nvda_can_recognize"],
 	"It is about paths with a drive letter; test_onlinux_windowsFiles.py has the same for paths here.": ["test_core.SafetyTests.test_jaws_folders_refused"],
@@ -83,13 +110,65 @@ NOT_HERE = {
 def standIns() -> None:
 	"""What the tests' files take from Windows, or from Linda, as they are loaded. A test that really calls Windows still fails."""
 	import ctypes
+	import itertools
 	import types
 
+	import wx
+
 	def windows(*_types, **_options):
-		def prototype(_function=None, *_more):
-			return lambda *arguments: 0
+		def prototype(function=None, *_more):
+			if callable(function):
+				# A function of the test's own, which Windows would call.
+				return function
+			# Every process can be opened. Nothing else is known of one.
+			return lambda *arguments: int(isinstance(function, tuple) and function[0] in ("OpenProcess", "CloseHandle"))
 
 		return prototype
+
+	# Windows on Linux have no number before they show, or never. The tests know a window by its number.
+	numbers, byNumber = itertools.count(0x10000), {}
+
+	def handleOf(window):
+		if not hasattr(window, "_number"):
+			window._number = next(numbers)
+			byNumber[window._number] = window
+		return window._number
+
+	wx.Window.GetHandle = handleOf
+
+	def windowText(handle, buffer, _size):
+		window = byNumber[handle]
+		buffer.value = window.GetTitle() if isinstance(window, wx.TopLevelWindow) else window.GetLabel()
+		return len(buffer.value)
+
+	def className(handle, buffer, _size):
+		window = byNumber[handle]
+		buffer.value = "Button" if isinstance(window, (wx.Button, wx.CheckBox, wx.RadioButton)) else type(window).__name__
+		return len(buffer.value)
+
+	def style(handle, _which):
+		"""What Windows's GetWindowLong(GWL_STYLE) says: shown, unavailable, and a button's kind."""
+		window = byNumber[handle]
+		return (0x10000000 if window.IsShown() else 0) | (0 if window.IsThisEnabled() else 0x08000000) | (9 if isinstance(window, wx.RadioButton) else 0)
+
+	def children(handle, function, value):
+		for child in byNumber[handle].GetChildren():
+			if function(handleOf(child), value):
+				children(handleOf(child), function, value)
+		return 1
+
+	known = {"GetWindowTextW": windowText, "GetClassNameW": className, "GetWindowLongW": style, "EnumChildWindows": children}
+
+	class Function:
+		"""A function of Windows. What the tests set on it is kept; one that is not known cannot be called."""
+
+		def __init__(self, name):
+			self.name = name
+
+		def __call__(self, *arguments):
+			if self.name not in known:
+				raise NotImplementedError(f"{self.name} is only in Windows")
+			return known[self.name](*arguments)
 
 	class Library:
 		def __init__(self, *_arguments, **_options):
@@ -98,12 +177,13 @@ def standIns() -> None:
 		def __getattr__(self, name):
 			if name.startswith("__"):
 				raise AttributeError(name)
-			function = types.SimpleNamespace(argtypes=None, restype=None)
+			function = Function(name)
 			setattr(self, name, function)
 			return function
 
 	ctypes.WINFUNCTYPE = windows
 	ctypes.WinDLL = Library
+	ctypes.WinError = lambda *_arguments: OSError("only in Windows")
 	ctypes.windll = types.SimpleNamespace(**{name: Library() for name in ("user32", "kernel32", "version", "shell32", "ole32", "oleacc")})
 	# Linda's own word on whether this desktop has its screen curtain: it does, in the tests.
 	features = types.ModuleType("platformFeatures")

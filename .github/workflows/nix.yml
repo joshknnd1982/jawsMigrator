@@ -21,6 +21,10 @@ env:
   NIX_PATH: nixpkgs=https://github.com/NixOS/nixpkgs/archive/d4f25a3e562008648d45bcf2d70bcc7422cad84e.tar.gz
   # The Linda in the same file.
   LINDA_REV: ca81ee54b4737e2980b9e3a72fbac009a71bd1a2
+  # github.com/sona-linux/Sona, for its window switcher.
+  SONA_REV: bcf5d0c38a3af5d242a8866335185d26540fce66
+  # ClassicSpeech for Linda, a package of its own, for the test of both together.
+  CLASSIC_SPEECH_REV: 52e8a78c746a8ff776f07b91ecbeae7d3be33ad4
   # github.com/sona-linux/sona-community, whose flake.lock has a nixpkgs of its own.
   COMMUNITY_REV: e28cb79a74ac72b3d599205abc71c68d9c1fc367
   # Sona's own cache, which has parts of Linda.
@@ -142,10 +146,11 @@ jobs:
         tests:
           - firstStart or fromAFolder
           - fromAZip or fromAWindowsDrive
-          - theSettings or theLayer or speechHistory or notifications
-          - screenShade or remoteAccess or theExit
-          - theWeb
+          - theSettings or theLayer or speechHistory or notifications or theSwitcher
+          - screenShade or remoteAccess or theExit or thePanel
+          - theWeb or LindaAlone
           - theSuggestions or innerControls
+          - withClassicSpeech
     steps:
       - uses: actions/checkout@v5
         with:
@@ -183,6 +188,18 @@ jobs:
         run: |
           xz -dc package/*.nix-closure.xz | sudo "$(command -v nix-store)" --import > /dev/null
           echo "PACKAGE=$(cat package/*.store-path.txt)" >> "$GITHUB_ENV"
+      - name: ClassicSpeech for Linda, from its own repository
+        if: contains(matrix.tests, 'withClassicSpeech')
+        run: |
+          nix-build -E "with import <nixpkgs> { }; callPackage (fetchTarball \"https://github.com/joshknnd1982/classicspeech-nvda/archive/$CLASSIC_SPEECH_REV.tar.gz\" + \"/package.nix\") { }" -o classic
+          echo "CLASSIC_SPEECH=$(readlink -f classic)/share/linda/addons/ClassicSpeech" >> "$GITHUB_ENV"
+      - name: Sona's own window switcher, with the library it needs from Linda's nixpkgs
+        if: contains(matrix.tests, 'theSwitcher')
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/sona-linux/Sona/$SONA_REV/sona-tools/sona-switch" -o linda/tests/linux/sona-switch
+          for path in $(nix build --no-link --print-out-paths --inputs-from "github:sona-linux/linda/$LINDA_REV" 'nixpkgs#libwnck^*'); do
+            test ! -d "$path/lib/girepository-1.0" || echo "WNCK=$path/lib/girepository-1.0" >> "$GITHUB_ENV"
+          done
       - name: Make Linda ready
         run: |
           cd linda
@@ -192,7 +209,7 @@ jobs:
       - name: The assistant in Linda
         run: |
           cd linda
-          LINDA_RIG_WM=marco nix develop . -c bash -c 'meson devenv -C build --workdir "$PWD" tests/linux/rig env ADDON="$PACKAGE/share/linda/addons/jawsMigrator" \
+          LINDA_RIG_WM=marco nix develop . -c bash -c 'meson devenv -C build --workdir "$PWD" tests/linux/rig env ADDON="$PACKAGE/share/linda/addons/jawsMigrator" CLASSIC_SPEECH="$CLASSIC_SPEECH" WNCK="$WNCK" \
             python3 -m pytest -p no:cacheprovider -s -rA --tb=short tests/linux/test_jawsmigrator.py -k "${{ matrix.tests }}"'
 
   # The setup window beside a running screen reader: Orca, and Linda as Sona's

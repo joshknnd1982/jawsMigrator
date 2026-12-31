@@ -39,8 +39,10 @@ LEFT_OFF = {
 		"going back to your window when the screen reader starts on the taskbar", WINDOWS,
 		"Windows puts the focus on the taskbar when a desktop shortcut's key starts a program. This desktop does not.",
 	),
-	"trayEnter": ("Enter that clicks a system tray icon with the mouse", WINDOWS, "The panel's indicators answer Enter themselves."),
-	"trayChanges": ("system tray icons said when you move to them, not at each change", NOT_NEEDED, "Linda says an indicator only when it has the focus."),
+	"trayEnter": (
+		"Enter that clicks a system tray icon with the mouse", WINDOWS,
+		"Here Enter opens a program's menu in Sona's System Tray list, and in MATE's panel, by itself.",
+	),
 	"trayList": ("the keys of the System Tray List add-on's list", WINDOWS, "It is for the System Tray List " + _ADDON),
 	"edgeAnnouncements": ("the settings of the MS Edge Discard Announcements add-on", WINDOWS, "It is for the MS Edge Discard Announcements " + _ADDON),
 	"documentPolling": ("Enhanced Control Support kept from reading whole documents", WINDOWS, "It is for the Enhanced Control Support " + _ADDON),
@@ -62,13 +64,12 @@ LEFT_OFF = {
 	),
 }
 
-#: What other modules ask of a part that is left off, besides ``wanted``, ``register`` and ``unregister``.
+#: What other modules ask of a part that is left off, besides ``wanted``, ``isRegistered``, ``register`` and ``unregister``.
 _NAMES = {
 	"trayList": {"revealWanted": False, "REVEAL_KEY": "revealHiddenTaskbarForSystrayList"},
 	"outlookMessages": {"readWanted": False, "READ_KEY": "readOutlookMessagesOnOpen", "noteForeground": None, "readWhenFocused": None},
 	"startupFocus": {"isFollowing": False, "stop": None, "atStart": 0, "followUntilSettled": None, "chooseOverlay": None},
 	"trayEnter": {"focusMoved": None, "chooseOverlay": None},
-	"trayChanges": {"beforeNameChange": None},
 	"outlookRows": {"leftBehind": False},
 	"emptyAlerts": {"nothingToSay": False},
 	"pageReady": {"noteLoad": None},
@@ -78,7 +79,7 @@ _NAMES = {
 
 #: The settings panel's check boxes of these parts (gui/settingsPanel.py), which are hidden.
 CHECK_BOXES = (
-	"quietTray", "trayEnter", "trayList", "trayListReveal", "backFromTaskbar", "driveLetter", "backspaceSlow", "documentsUnpolled",
+	"trayEnter", "trayList", "trayListReveal", "backFromTaskbar", "driveLetter", "backspaceSlow", "documentsUnpolled",
 	"documentsNoValue", "innerChecks", "quietEmptyAlerts", "outlookLeftMessage", "outlookNoPages", "outlookPictures", "outlookAsJaws",
 	"outlookReadOnOpen", "outlookStatusBar", "quietListBounds", "quickProfileSwitches", "pageReadyForEveryPage",
 )
@@ -106,6 +107,7 @@ def standIn(package: str, name: str) -> types.ModuleType:
 	module.leftOff = True
 	module.STATE_KEY = f"leftOff-{name}"
 	module.wanted = _answer(False)
+	module.isRegistered = _answer(False)
 	module.register = module.unregister = _answer(None)
 	for attribute, value in _NAMES.get(name, {}).items():
 		setattr(module, attribute, value if attribute.isupper() else _answer(value))

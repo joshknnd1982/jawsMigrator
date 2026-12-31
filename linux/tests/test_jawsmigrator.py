@@ -13,20 +13,31 @@ import os
 import re
 import subprocess
 import time
+import zipfile
 from pathlib import Path
 
+import harness
 import madeUpJaws
 import pytest
 from desktopSession import readClipboard
-from lindaRig import Session, configFolder, plain
+from lindaRig import ADDON, Session, configFolder, plain
 
 pytestmark = pytest.mark.rigSession("x11")
 
 #: Linda's keys are Insert's; web pages say "browse mode" in words, not with a sound.
 DESKTOP = "[keyboard]\nNVDAModifierKeys = 6\nkeyboardLayout = desktop\n[virtualBuffers]\npassThroughAudioIndication = False\n"
 TITLE = "JAWS Migration Assistant"
+#: Eloquence's Shelley, as versions of OpenEVV call her voice.
+SHELLEY = ("Shelley", "Adult Female 1")
 LAYER = "Insert+shift+j"
+#: ClassicSpeech for Linda, from its own package, for the test of both together.
+CLASSIC_SPEECH = os.environ.get("CLASSIC_SPEECH", "")
 PROJECT = Path(os.environ.get("JAWSMIGRATOR_PAGES", Path(__file__).resolve().parent / "pages"))
+
+
+def asSaid(text):
+	"""Words as they are written, as Linda says them: a name such as ClassicSpeech in two parts, no quotation marks."""
+	return plain(re.sub(r"(?<=[a-z])(?=[A-Z])", " ", text).replace('"', ""))
 
 
 def state(**settings):
@@ -57,14 +68,14 @@ class Person(Session):
 		if first:
 			parts = (first,) if isinstance(first, str) else first
 			with contextlib.suppress(AssertionError):
-				self.heard(*parts, since=mark, timeout=timeout)
+				self.heard(*map(asSaid, parts), since=mark, timeout=timeout)
 		said = self.quiet(mark, wait)
 		print(f"{what}: {said}", flush=True)
 		text = plain(" | ".join(said))
 		if first:
 			at = 0
 			for part in parts:
-				at = text.find(plain(part), at) + 1
+				at = text.find(asSaid(part), at) + 1
 				if not self.check(at, f"{what}: not said: {part!r}. Said: {said}"):
 					break
 		return text
@@ -96,7 +107,7 @@ class Person(Session):
 				break
 			heard.append(said)
 		for name in names:
-			self.check(any(plain(name) in said for said in heard), f"Tab does not come to {name!r}: {heard}")
+			self.check(any(asSaid(name) in said for said in heard), f"Tab does not come to {name!r}: {heard}")
 		self.check(all(heard), f"a control is silent: {heard}")
 		return heard
 
@@ -121,9 +132,26 @@ class Person(Session):
 	def saved(self):
 		return json.loads((self.settings / "jawsMigrator" / "state.json").read_text(encoding="utf-8"))
 
+	def restart(self, key):
+		"""Press the button that starts Linda again, and wait for the new Linda, which is stopped then."""
+		mark = self.mark()
+		self.press(key)
+		self.check(self.nvda.waitForExit(60) == 0, "Linda did not end")
+		deadline = time.monotonic() + 90
+		while "linda is ready" not in plain(" | ".join(self.speech(mark))) and time.monotonic() < deadline:
+			time.sleep(0.5)
+		time.sleep(3)
+		print(f"{key}, and Linda starts again:", self.speech(mark))
+		self.check("linda is ready" in plain(" | ".join(self.speech(mark))), "Linda did not come again")
+		harness.stopRunningCopy()
+		self.restarted = True
+
 	def finish(self, *, allowed=()):
 		self.notes()
-		self.end(allowed=allowed)
+		if getattr(self, "restarted", False):
+			self.nvda.assertClean(logNames=("nvda-old.log", "nvda.log"))
+		else:
+			self.end(allowed=allowed)
 		assert not self.wrong, "\n".join(["What was not as it should be:", *self.wrong])
 
 	def notes(self):
@@ -138,9 +166,9 @@ def start(desktop, tmp_path):
 	"""start(...) gives a Person; every one of them is stopped at the end."""
 	sessions = []
 
-	def make(config=None, *, files=None, more="", **options):
+	def make(config=None, *, files=None, more="", addons=(ADDON,), **options):
 		if config is None:
-			config = configFolder(tmp_path / f"config{len(sessions)}", files=state() if files is None else files, more=DESKTOP + more)
+			config = configFolder(tmp_path / f"config{len(sessions)}", files=state() if files is None else files, more=DESKTOP + more, addons=addons)
 		sessions.append(Person(desktop, tmp_path, config, **options))
 		return sessions[-1]
 	yield make
@@ -167,7 +195,12 @@ def chooseFile(person, key, path):
 	person.do("control+a", wait=0.3)
 	person.type(str(path))
 	time.sleep(1)
-	return person.do("Return", first="Found", timeout=30, wait=1.5)
+	mark = person.mark()
+	person.do("Return", wait=2)
+	if person.window()[0].startswith("Choose the "):
+		# GTK had its list of suggestions open, and the first Enter only closes that.
+		person.do("Return")
+	return person.after(mark, "What was found there", "Found", timeout=30, wait=1.5)
 
 
 def through(person, title, key="alt+n", *, tour=True, names=()):
@@ -177,7 +210,7 @@ def through(person, title, key="alt+n", *, tour=True, names=()):
 	return said
 
 
-def migrate(person, *, tour=True, profile=False):
+def migrate(person, *, tour=True, profile=False, classicSpeech=False):
 	"""From the first step, with the settings found, to the finished migration."""
 	through(person, "System check", tour=tour, names=("System check results",))
 	through(person, "Which JAWS settings", tour=tour)
@@ -185,10 +218,16 @@ def migrate(person, *, tour=True, profile=False):
 	through(person, "Choose what to migrate", tour=tour, names=("Select all", "Select none"))
 	through(person, "Where the JAWS settings go", tour=tour)
 	if profile:
-		person.do("alt+p", first="normal configuration")
 		person.do("Down", first="profile")
+		# As in every GTK program, the arrow keys move and Space chooses.
+		person.do("space", first="checked")
 		person.tour("Profile name", "Turn the profile on every time Linda starts", "Turn the profile on when the migration finishes")
 	through(person, "Voices", tour=tour, names=("JAWS voice profile in use", "voice for your JAWS voice"))
+	if classicSpeech:
+		through(person, "ClassicSpeech", names=("JAWS speech and sound schemes to copy", "Scheme to turn on in ClassicSpeech", "Voice Profiles", "processing settings"))
+		person.do("alt+t", first="Scheme to turn on")
+		person.do("Down")
+		through(person, "Sound effects", names=("JAWS sounds for Linda's sounds", "Copy every JAWS sound into ClassicSpeech"))
 	through(person, "Keyboard commands", tour=tour, names=("Migrate JAWS keyboard commands", "quick navigation letters", "Keystrokes that will be added"))
 	print(*person.texts(), sep="\n")
 	through(person, "Add-ons", tour=tour, names=("About these add-ons",))
@@ -214,7 +253,7 @@ def inEffect(person, *, voice=True):
 	if voice:
 		facts = person.run("import synthDriverHandler\nd = synthDriverHandler.getSynth()\nresult = [d.name, d.availableVoices[d.voice].displayName, d.rate, d.pitch]")
 		print("The voice:", facts)
-		person.check(facts[0] == "openevv" and "Shelley" in facts[1], f"JAWS's Eloquence Shelly is not Linda's: {facts}")
+		person.check(facts[0] == "openevv" and any(name in facts[1] for name in SHELLEY), f"JAWS's Eloquence Shelly is not Linda's: {facts}")
 	person.do("alt+n", first="Name")
 	person.do("control+a", wait=0.3)
 	mark = person.mark()
@@ -235,7 +274,9 @@ def test_firstStart(start):
 	mark = 0
 	person.after(mark, "Linda started", ("Linda is ready", "The JAWS Migration Assistant is ready", "Do you want to start now?"), timeout=60, wait=3)
 	person.tour("Yes button", "No button")
-	person.do("Escape", wait=2)
+	# Escape is no answer to a question with Yes and No, as on Windows.
+	person.do("Escape", wait=1)
+	person.do("alt+n", first="Fixture window", wait=2)
 	person.check(person.window()[0] == "Fixture window", person.window())
 	person.check(person.saved().get("welcomeShown") is True, person.saved())
 	person.finish()
@@ -258,9 +299,11 @@ def test_fromAFolder(start, tmp_path):
 	person.check(before == {path: (path.stat().st_mtime_ns, path.read_bytes()) for path in folder.rglob("*") if path.is_file()}, "the JAWS files were changed")
 	text = report(person)
 	print(text)
-	for words in ("MyOwnScript", "OpenEVV", "Shelley", madeUpJaws.WORD, "Explorer Parts", "What the assistant does only on Windows", "Outlook", "Audio ducking".lower()):
+	for words in ("MyOwnScript", "OpenEVV", madeUpJaws.WORD, "Explorer Parts", "What the assistant does only on Windows", "Outlook", "Audio ducking"):
 		person.check(words.lower() in text.lower(), f"the report does not have {words}")
-	person.check("nvda" not in text.lower().replace("nvda on windows", ""), "the report speaks of NVDA: " + str(re.findall(r".{40}NVDA.{40}", text)[:5]))
+	person.check(any(name in text for name in SHELLEY), "the report does not have the voice")
+	names = re.findall(r".{0,40}NVDA(?! on Windows).{0,40}", text)
+	person.check(not names, f"the report speaks of NVDA: {names[:8]}")
 	person.finish()
 
 	# Linda started again, with what came over.
@@ -322,8 +365,8 @@ def test_fromAZip(start, tmp_path):
 	openAssistant(person)
 	chooseFile(person, "alt+z", path)
 	migrate(person, tour=False, profile=True)
-	person.do("alt+c", wait=3)
 	person.check(before == path.read_bytes(), "the zip file was changed")
+	person.restart("alt+l")
 	person.finish()
 	person = start(person)
 	print(person.run("import config\nresult = [profile.name for profile in config.conf.profiles]"))
@@ -356,6 +399,54 @@ def test_fromAWindowsDrive(start):
 	person.finish()
 
 
+@pytest.mark.skipif(not CLASSIC_SPEECH, reason="CLASSIC_SPEECH does not name ClassicSpeech for Linda")
+def test_withClassicSpeech(start, tmp_path, desktop):
+	"""ClassicSpeech for Linda is there too: schemes, voice aliases and sounds come over into it."""
+	folder = tmp_path / "copied"
+	madeUpJaws.write("copy", str(folder))
+	person = start(addons=(ADDON, Path(CLASSIC_SPEECH)))
+	openAssistant(person, offer=False)
+	chooseFile(person, "alt+f", folder)
+	migrate(person, tour=False, classicSpeech=True)
+	person.do("alt+c", wait=3)
+	person.finish()
+	schemes = person.settings / "ClassicSpeech" / "Schemes"
+	print(*sorted(str(path.relative_to(schemes.parent)) for path in schemes.parent.rglob("*") if path.is_file()), sep="\n")
+	for path in schemes.rglob("scheme.json"):
+		print(path.relative_to(schemes), path.read_text(encoding="utf-8")[:3000])
+	print((schemes.parent / "settings.ini").read_text(encoding="utf-8")[:4000])
+
+	person = start(person)
+	inEffect(person)
+	(person.folder / "page.html").write_text(PAGE, encoding="utf-8")
+	mark = person.mark()
+	firefox(desktop, str(person.folder / "page.html"))
+	person.after(mark, "The browser", "Made-up page", wait=3, timeout=60)
+	person.do("control+Home")
+	mark = person.mark()
+	person.do("h")
+	print([record for record in person.records(mark) if record["kind"] != "beep"])
+	person.check(any("heading.wav" in name for name in person.soundFiles(mark)), f"the scheme's sound for a heading: {person.soundFiles(mark)}")
+	person.do("e", first="Name")
+	mark = person.mark()
+	person.do("Return", wait=2)
+	person.check(any("form.wav" in name for name in person.soundFiles(mark)), f"JAWS's sound for forms mode: {person.soundFiles(mark)}")
+	person.do("Escape")
+	person.layer("c", first="ClassicSpeech", wait=2)
+	person.do("Return", wait=1)
+	person.layer("s", first="JAWS sounds", wait=3)
+	person.do("Return", wait=1)
+	person.do("e")
+	mark = person.mark()
+	person.do("Return", wait=2)
+	print("Linda's own sounds:", person.soundFiles(mark))
+	person.check(not any("form.wav" in name for name in person.soundFiles(mark)), "JAWS's sounds are off, and one is played")
+	person.do("Escape")
+	person.layer("a", first="Copying all JAWS sounds", wait=3)
+	person.do("Return", wait=1)
+	person.finish()
+
+
 def test_theSettings(start):
 	"""The assistant's page in Linda's settings."""
 	person = start()
@@ -367,8 +458,8 @@ def test_theSettings(start):
 		"Check for JAWS Migration Assistant updates automatically", "Say a control's type and state once", "Keep what Linda says", "Say \"Unloading Linda\"",
 		"Choose which JAWS items to import", "Open Linda's Input Gestures dialog", "Restore Linda settings from a backup", most=70,
 	)
-	for words in ("Outlook", "tray", "colon and parenthesis", "Columns Review", "Enhanced Control Support", "nvda"):
-		person.check(not any(words.lower() in said.replace("nvda on windows", "") for said in heard), f"{words} is on the page")
+	for words in ("Outlook", "tray", "ducking", "Columns Review", "Enhanced Control Support", "nvda"):
+		person.check(not any(words.lower() in said.replace("nvda on windows", "").replace("nvdaremote dot com", "") for said in heard), f"{words} is on the page")
 	person.do("alt+o", wait=2)
 	person.finish()
 
@@ -376,6 +467,12 @@ def test_theSettings(start):
 def test_theLayer(start):
 	"""The commands after Linda+Shift+J that need no JAWS settings."""
 	person = start()
+	person.do("alt+n", first="Name")
+	mark = person.mark()
+	person.layer("q")
+	person.do("Insert+Up", first="Alice")
+	person.check((220, 60) in person.beeps(mark), f"a key that is no command does not beep: {person.beeps(mark)}")
+	person.check(not any("q" in said.split() for said in person.speech(mark)), "a key that is no command goes to the program")
 	person.layer("F1", first=("Layer Help", "commands, after Linda"))
 	print(*person.texts(), sep="\n")
 	person.tour("Copy", "Close")
@@ -403,6 +500,12 @@ def test_theLayer(start):
 	person.layer("u", first=("Checking for JAWS Migration Assistant updates", "could not check for updates"), wait=2, timeout=60)
 	person.do("Return", first="Fixture window")
 	person.layer("l", first="log is saved", wait=2, timeout=60)
+	saved = readClipboard()
+	print(saved)
+	if person.check(saved.endswith(".zip") and Path(saved).is_file(), f"no zip file {saved}"):
+		with zipfile.ZipFile(saved) as archive:
+			print(archive.namelist())
+			person.check(any("Layer" in archive.read(name).decode("utf-8", "replace") for name in archive.namelist() if name.endswith(".log")), "Linda's log is not in the zip file")
 	person.layer("o", first="There are no JAWS settings here yet", wait=2)
 	person.do("Return", first="Fixture window")
 	person.layer("g", first="Input Gestures", wait=3)
@@ -466,7 +569,7 @@ def test_screenShade(start):
 	person = start()
 	isOn = "from screenCurtain import screenCurtain\nresult = [screenCurtain.enabled, screenCurtain.settings['enabled']]"
 	person.layer("shift+F11", first="Screen curtain off")
-	person.layer("F11", first=("Warning", "No button"), wait=2)
+	person.layer("F11", first=("Warning", "completely black"), wait=2)
 	person.tour("Always show a warning", "Yes button", "No button")
 	person.do("alt+n", first="Fixture window")
 	person.check(person.run(isOn) == [False, False], "the curtain came on after No")
@@ -502,29 +605,95 @@ def test_remoteAccess(start):
 		threading.Thread(target=builtins.rigRelay.run, daemon=True).start()
 		result = True
 	""")
-	person.layer("t", first=("Remote Access turned on", "The link is on the clipboard"), wait=4)
-	print(person.window())
-	person.tour()
-	person.do("Escape", wait=2)
+	person.layer("t", first=("Remote Access turned on", "The link is on the clipboard", "certificate of this server"), wait=4)
+	person.do("Tab", first="Connect and do not ask again for this server")
+	person.do("Return", wait=4)
 	link = readClipboard()
 	print(link)
-	person.check(link.startswith(f"nvdaremote://localhost:{port}?") or link.startswith("nvdaremote://localhost"), link)
-	person.layer("control+t", wait=2)
-	person.layer("t", wait=3)
-	person.do("Escape", wait=1)
-	subprocess.run(["xclip", "-selection", "clipboard"], input=f"nvdaremote://localhost:{port}?key=rigchannel&mode=slave".encode(), check=True)
-	person.layer("shift+t", first="Do you wish to", wait=2)
-	person.do("alt+y", wait=4)
-	print(person.window(), LEADER, FOLLOWER, RemotePeer.__name__)
-	person.do("Escape", wait=1)
+	key = re.search(r"[?&]key=([^&]+)", link)[1]
+	person.check(link.startswith(f"nvdaremote://localhost:{port}?") and "mode=master" in link, link)
+	mark = person.mark()
+	peer = RemotePeer(port, key, LEADER)
+	try:
+		person.after(mark, "Somebody joins, who can control this computer", wait=3)
+		print("Sounds:", person.soundFiles(mark), person.beeps(mark))
+		mark = person.mark()
+		# Alt+N, from the other computer.
+		for vk, pressed in ((0xA4, True), (0x4E, True), (0x4E, False), (0xA4, False)):
+			peer.key(vk, pressed)
+			time.sleep(0.1)
+		person.after(mark, "Alt+N from the other computer", "Name: edit", wait=2)
+		subprocess.run(["xclip", "-selection", "clipboard"], input=b"something else", check=True)
+		person.layer("control+t", first="link", wait=2)
+		person.check(readClipboard() == link, readClipboard())
+		person.layer("t", wait=3)
+		person.check(not person.run("import _remoteClient\nresult = bool(_remoteClient._remoteClient and _remoteClient._remoteClient.isConnected())"), "T does not end the session")
+	finally:
+		peer.close()
+	person.layer("control+t")
+
+	# Another computer, controlled from here.
+	peer = RemotePeer(port, "rigchannel", FOLLOWER)
+	try:
+		subprocess.run(["xclip", "-selection", "clipboard"], input=f"nvdaremote://localhost:{port}?key=rigchannel&mode=master".encode(), check=True)
+		person.layer("shift+t", first="Do you wish to control", wait=2)
+		mark = peer.mark()
+		person.do("alt+y", wait=4)
+		print([one["type"] for one in peer.since(mark)])
+		person.check(peer.since(mark, "client_joined"), "nobody came to the other computer")
+		mark = person.mark()
+		peer.send("speak", sequence=["Hello from the other computer"], priority=0)
+		person.after(mark, "The other computer speaks", wait=2)
+		person.layer("t", wait=3)
+		person.layer("control+t")
+	finally:
+		peer.close()
 	person.finish(allowed=("[rR]emote",))
+
+
+def test_thePanel(start, desktop):
+	"""The clock in MATE's panel, which changes every second here: said when the person comes to it, and not again."""
+	person = start()
+	settings = person.folder / "panel" / "glib-2.0" / "settings"
+	settings.mkdir(parents=True)
+	(settings / "keyfile").write_text("[org/mate/panel/objects/clock/prefs]\nshow-seconds=true\nformat='24-hour'\n", encoding="utf-8")
+	with open(person.folder / "panel.txt", "w") as log:
+		panel = subprocess.Popen(["mate-panel", "--replace"], env=dict(os.environ, GSETTINGS_BACKEND="keyfile", XDG_CONFIG_HOME=str(person.folder / "panel")), stdout=log, stderr=log)
+	focus = "import api\nf = api.getFocusObject()\nresult = [f.appModule.appName, str(f.role), f.name]"
+	try:
+		time.sleep(10)
+		person.do("control+alt+Tab", wait=3)
+		found = None
+		for key in ("", *["Tab"] * 12, "control+alt+Tab", *["Tab"] * 8):
+			if key:
+				person.do(key, wait=0.6, timeout=5)
+			here = person.run(focus)
+			print("   ", here)
+			if "clock" in here[0] or re.search(r"\d\d:\d\d:\d\d", str(here[2])):
+				found = here
+				break
+		if person.check(found, "no way to the clock"):
+			mark = person.mark()
+			time.sleep(4)
+			now = person.run(focus)
+			person.check(now[2] != found[2], f"the clock stands still: {found} {now}")
+			person.check(not person.speech(mark), f"the clock is said again and again: {person.speech(mark)}")
+			person.run("import sys\nsys.modules['globalPlugins.jawsMigrator.trayChanges'].unregister()\nresult = True")
+			mark = person.mark()
+			time.sleep(4)
+			print("Without the assistant:", person.speech(mark))
+			person.check(len(person.speech(mark)) > 1, "Linda does not say the clock's changes, so nothing is to be mended")
+	finally:
+		panel.terminate()
+		panel.wait(10)
+		print((person.folder / "panel.txt").read_text(errors="replace")[-3000:])
+	person.finish()
 
 
 def test_theExit(start):
 	"""Insert+Q: "Unloading Linda", where it is turned on, as JAWS says it."""
 	person = start(files=state(sayUnloadingNvda=True))
-	person.do("Insert+q", first="Exit Linda", wait=2)
-	person.tour()
+	person.do("Insert+q", first=("Exit Linda", "What would you like to do?"), wait=2)
 	mark = person.mark()
 	person.press("Return")
 	process = person.nvda.process
@@ -536,6 +705,32 @@ def test_theExit(start):
 	person.check("Unloading Linda" in " ".join(said), f"not said at the end: {said}")
 	person.check(process.poll() == 0, f"Linda has not ended: {process.poll()}")
 	assert not person.wrong, person.wrong
+
+
+@pytest.mark.skipif(not os.environ.get("WNCK"), reason="sona-switch and the library it needs (WNCK) are not here")
+def test_theSwitcher(start, desktop):
+	"""Sona's own window switcher, which Alt+Tab opens there: each window by its name, without "1 of 2", as JAWS says it."""
+	person = start()
+	libraries = os.pathsep.join(filter(None, (os.environ["WNCK"], os.environ.get("GI_TYPELIB_PATH"))))
+	with open(person.folder / "switcher.txt", "w") as log:
+		switcher = subprocess.Popen(["python3", str(Path(__file__).with_name("sona-switch")), "show"], env=dict(os.environ, GI_TYPELIB_PATH=libraries), stdout=log, stderr=log)
+	try:
+		mark = person.mark()
+		person.after(mark, "sona-switch", "Fixture window", wait=3, timeout=20)
+		said = person.do("Tab", wait=1) + person.do("Down", wait=1)
+		print(person.window())
+		said += " | ".join(person.speech(mark)).lower()
+		person.check(" of " not in said, f"the switcher says positions: {said}")
+		# Linda+Tab still says it.
+		person.do("Insert+Tab")
+		person.run("import sys\nsys.modules['globalPlugins.jawsMigrator.listPosition'].unregister()\nresult = True")
+		person.do("Up", "Down", wait=1.5)
+		person.do("Escape", wait=1.5)
+	finally:
+		switcher.terminate()
+		switcher.wait(10)
+		print((person.folder / "switcher.txt").read_text(errors="replace")[-3000:])
+	person.finish()
 
 
 PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Made-up page</title></head><body>
@@ -557,6 +752,14 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Made
 OTHER = "<!doctype html><html lang=en><title>Second page</title><h1>The second page</h1><p>Some text of it.</p></html>"
 
 
+def tabs(person):
+	"""Tab from the top of the page to its last button."""
+	said = []
+	while len(said) < 14 and not (said and "full alert" in said[-1]):
+		said.append(person.do("Tab", wait=0.8))
+	return said
+
+
 def web(person, desktop, browser):
 	"""The web page's features, the same for each browser."""
 	(person.folder / "page.html").write_text(PAGE, encoding="utf-8")
@@ -573,9 +776,9 @@ def web(person, desktop, browser):
 	person.do("control+Home")
 	print("- the quick navigation keys")
 	person.do("d", first="navigation region")
-	person.do("d", first="main region")
-	person.do("h", first="heading level 1")
+	person.do("d", first=("main region", "heading level 1"))
 	person.do("h", first="heading level 2")
+	person.do("shift+h", first="heading level 1")
 	person.do("l", first="list of 2 items")
 	person.do("i")
 	person.do("b", first="Send")
@@ -593,7 +796,7 @@ def web(person, desktop, browser):
 	person.do("alt+Up", first="Second sentence here.")
 	print("- Tab")
 	person.do("control+Home")
-	tabbed = [person.do("Tab", wait=0.8) for _ in range(13)]
+	tabbed = tabs(person)
 	person.check(any("skip to content" in line or "other page" in line for line in tabbed[:2]), tabbed)
 	person.check(any("placeholder" in line and "where you live" in line for line in tabbed), f"the hint of an empty field is not said as JAWS says it: {tabbed}")
 	print("Browse mode after the tabs:", person.run("import api\nt = api.getFocusObject().treeInterceptor\nresult = [t.passThrough if t else None, api.getFocusObject().name]"))
@@ -669,6 +872,29 @@ def chromium(desktop, page):
 def test_theWeb(start, desktop, browser):
 	person = start()
 	web(person, desktop, browser)
+	person.finish()
+
+
+@pytest.mark.parametrize("browser", [firefox, chromium], ids=["firefox", "chromium"])
+def test_LindaAlone(start, desktop, browser):
+	"""The same pages in Linda without the assistant: what is Linda's own, to compare."""
+	person = start(addons=())
+	(person.folder / "page.html").write_text(PAGE, encoding="utf-8")
+	mark = person.mark()
+	browser(desktop, str(person.folder / "page.html"))
+	person.after(mark, "The browser", "Made-up page", wait=3, timeout=60)
+	person.do("control+Home")
+	for key in ("d", "d", "h", "l", "i", "b", "e", "e", "e", "r", "x"):
+		person.do(key)
+	person.do("control+Home")
+	tabs(person)
+	person.do("shift+Tab")
+	person.do("Return", wait=2)
+	person.do("Tab")
+	person.do("Return", wait=2)
+	person.do("control+Home")
+	person.do("Insert+F7", wait=3)
+	person.do("Escape")
 	person.finish()
 
 

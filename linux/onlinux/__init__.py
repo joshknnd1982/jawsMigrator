@@ -16,6 +16,7 @@ comes here only where ``system.LINUX`` is true:
 - ``desktop``: files, folders, programs and their versions, as this desktop knows them;
 - ``notifications``: the desktop's notifications, for the notification history;
 - ``labels``: names for the controls of the assistant's windows, which GTK gives in another way than Windows;
+- ``keys``: the keys that Linda must hold back from a program, because the assistant decides about them as they are pressed;
 - ``web``: the reading of web pages through AT-SPI, where the shared modules read IAccessible2 on Windows.
 """
 

@@ -19,6 +19,7 @@ JAWS itself is never changed. The assistant only reads JAWS files. It never writ
 - Requires: NVDA 2026.1 or later (tested with NVDA 2026.2) on Windows 10 22H2 or Windows 11
 - Works with: JAWS 18 and later, in any JAWS language, including settings left behind by an uninstalled JAWS
 - License: MIT License
+- On Linux: the assistant also works in Linda, the screen reader of Sona Linux. See [the guide for Linda](https://github.com/joshknnd1982/jawsMigrator/blob/main/linux/README.md).
 
 ## Contents
 
@@ -133,6 +134,7 @@ A follow-up to issue 54, found while testing 1.62: with "Automatically hide the 
   - With the new setting off, Enter on Volume clicked the edge of the screen and nothing opened, as before.
   
   New unit tests (tests/test_v163_trayListReveal.py) use the taskbar's places measured there, and the Settings panel and smoke tests were extended. The full suite passes.
+- **Also for Linux.** Version 1.63 is the first one that also comes as a package for Linda, the screen reader of Sona Linux. Nothing changes in NVDA on Windows. [The guide for Linda](https://github.com/joshknnd1982/jawsMigrator/blob/main/linux/README.md) tells how to bring your JAWS settings there.
 
 ## What's new in 1.62
 

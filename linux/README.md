@@ -51,7 +51,8 @@ On this computer:
 
 1. Connect the USB drive.
 2. Open the assistant: press Linda+Shift+J, then M.
-3. Press the button Choose a folder, and choose the folder JAWS copy.
+3. Press the button Choose a folder, and choose the folder JAWS copy. If you type its place, press Control+L first. When Enter
+   does nothing at the end, press it once more: the first one only closed a list of suggestions.
 
 ### A zip file
 
@@ -63,7 +64,8 @@ JAWS's files belong to Freedom Scientific and to you. Do not give the copy to ot
 ## The steps of the assistant
 
 Every step has the buttons Back, Next and Cancel. Linda says the name of the step. Long texts are in boxes that you read with the
-arrow keys. Nothing in Linda changes before you press Migrate in the last step.
+arrow keys. Where you choose one of several things, the arrow keys move and the Space bar chooses. Nothing in Linda changes before
+you press Migrate in the last step.
 
 1. Where your JAWS settings are. Next copies them into Linda's settings folder. The other steps read this copy.
 2. System check. Which JAWS version and language to bring over, when there is more than one.
@@ -89,8 +91,8 @@ To go back, open Linda's menu, Tools, JAWS Migration Assistant, Restore Linda se
 ## What becomes of what
 
 - JAWS's Insert key becomes the Linda key. In JAWS's laptop layout, Caps Lock becomes the Linda key too.
-- Eloquence becomes OpenEVV, which is Linda's voice like Eloquence. Reed, Shelley, Bobby, Rocko, Glen, Sandy, Grandma and Grandpa
-  keep their names, and the speed stays JAWS's.
+- Eloquence becomes OpenEVV, which is Linda's voice like Eloquence. You keep the same person and the same speed. OpenEVV has
+  names of its own for some of them: Shelley, for example, can be called Adult Female 1.
 - Other JAWS voices, such as Vocalizer or the voices of Windows, do not exist on Linux. The assistant offers the voices Linda has,
   the one you use now first. You can also keep your voice as it is.
 - Settings for single programs become configuration profiles of Linda. They turn on in the programs with the same name, such as
@@ -157,7 +159,8 @@ These are on until you turn them off in Linda's settings, under JAWS Migration A
 - Tab to a tab or a toolbar button on a web page stays in browse mode.
 - The rate, pitch and volume of the voice are the same in every program.
 - "Linda is ready." is said when Linda has started.
-- Items in lists are said without row and column, and Alt+Tab without "3 of 3".
+- Items in lists are said without row and column.
+- In MATE's panel, the clock or an icon is said when you move to it, not each time it changes.
 
 "Unloading Linda" at the end is off until you turn it on, or your JAWS settings turn it on.
 
@@ -167,7 +170,8 @@ These belong to Windows or to a program of Windows:
 
 - Everything for Microsoft Outlook: its message list, messages, status bar and pictures. Outlook for Windows does not run here.
 - Drive letters. Drives have none on Linux.
-- The keys and the icons of the Windows system tray and taskbar. The indicators of the desktop's panel answer Enter themselves.
+- The keys and the icons of the Windows system tray and taskbar. Here, Super+B opens Sona's System Tray list, and Enter opens a
+  program's menu there. The icons in MATE's panel answer Enter themselves.
 - Going back to your window when the screen reader starts on the taskbar. This desktop does not put you there.
 - Audio ducking, which is D after NVDA+Shift+J on Windows. Windows lowers the sound of other programs. Linda has no such setting.
 - What the assistant does for other add-ons of NVDA: System Tray List, MS Edge Discard Announcements, Enhanced Control Support,
@@ -180,7 +184,6 @@ These correct something that Linda does right by itself:
 - Backspace that says what it deletes in slow programs.
 - Reading by sentence on web pages.
 - Space and Enter on a check box that has the real one inside it.
-- System tray icons that are said when they change and not only when you move to them.
 - ClassicSpeech's "Page ready" for pages that load before the screen reader is ready.
 
 The assistant does not download or install anything here. A new version comes as a new package, and so does ClassicSpeech.
@@ -212,7 +215,27 @@ in another folder, and the message says where.
 
 ## What was tested, and what was not
 
-TO BE WRITTEN
+Programs tested this, not a person. They ran Linda on a screen that nobody sees, worked it by keyboard alone, and wrote down what
+it said. The JAWS settings in these tests were made up. Tested were:
+
+- the whole assistant, from the first step to the report, with a Windows drive, a copied folder and a zip file
+- the settings, the voice, the dictionary rules, the punctuation and the keystrokes afterwards, in use
+- going back to the backup
+- the same with ClassicSpeech for Linda
+- the assistant's pages in Linda's settings, and its commands
+- web pages in Firefox and in Chromium
+- a Remote Access session in both directions, on one computer
+- the clock in MATE's panel, and Sona's own list of windows
+- putting the assistant into Linda and taking it out, with Linda and with Orca
+
+Not tested:
+
+- real JAWS settings on Linux. On Windows, people use the assistant with theirs.
+- a Windows drive with BitLocker
+- the KDE desktop, and any other desktop that uses Wayland
+- Google Chrome and Microsoft Edge for Linux. Only Chromium was tested, which both are made from.
+- braille
+- a Remote Access session over the internet
 
 ## Who made it
 

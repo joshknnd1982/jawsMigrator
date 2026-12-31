@@ -141,6 +141,24 @@ def programTitle(name: str) -> str:
 	return match.group("name") if match else name
 
 
+def isTrayIcon(obj) -> bool:
+	"""Whether ``obj`` is in MATE's panel, which has the clock, the indicators and the programs' icons there: the panel
+	itself or one of its applets, each a program of its own. The applet with the list of windows is not the tray."""
+	name = str(obj.appModule.appName or "").lower()
+	match = _WRAPPED.match(name)
+	name = match.group("name") if match else name
+	return name == "mate-panel" or ("-applet" in name and name != "wnck-applet")
+
+
+def isSwitcherItem(obj) -> bool:
+	"""Whether ``obj`` is a line of Sona's window switcher (sona-switch), the list that Alt+Tab opens. Its names are in English
+	in every language."""
+	import api
+
+	parent = obj.parent
+	return parent is not None and parent.name == "Open windows" and api.getForegroundObject().name == "Windows"
+
+
 def isLinda(appModule) -> bool:
 	try:
 		import globalVars
