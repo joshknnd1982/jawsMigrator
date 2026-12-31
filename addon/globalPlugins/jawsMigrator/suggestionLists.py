@@ -268,12 +268,10 @@ def register() -> None:
 			_replace(document, "shouldPassThrough", _decisionGuarded, inherited=True)
 			_replace(document, "_shouldSetFocusToObj", _focusGuarded)
 			if LINUX:
-				import importlib
-
 				from .onlinux import web
 
 				# Linda's pages have an activation of their own.
-				document = getattr(importlib.import_module(web.MODULE), web.PAGE_CLASS)
+				document = web.pageClass()
 			_replace(document, "_activateNVDAObject", _activationGuarded, inherited=True)
 	except Exception:
 		_failure("can't keep the focus in a field while browse mode is on its suggestion, so NVDA does as it does")

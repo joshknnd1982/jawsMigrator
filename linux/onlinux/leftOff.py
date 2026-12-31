@@ -66,7 +66,12 @@ LEFT_OFF = {
 _NAMES = {
 	"trayList": {"revealWanted": False, "REVEAL_KEY": "revealHiddenTaskbarForSystrayList"},
 	"outlookMessages": {"readWanted": False, "READ_KEY": "readOutlookMessagesOnOpen", "noteForeground": None, "readWhenFocused": None},
-	"startupFocus": {"isFollowing": False, "stop": None, "atStart": 0},
+	"startupFocus": {"isFollowing": False, "stop": None, "atStart": 0, "followUntilSettled": None, "chooseOverlay": None},
+	"trayEnter": {"focusMoved": None, "chooseOverlay": None},
+	"trayChanges": {"beforeNameChange": None},
+	"outlookRows": {"leftBehind": False},
+	"emptyAlerts": {"nothingToSay": False},
+	"pageReady": {"noteLoad": None},
 	"typingWatch": {"typed": None},
 	"duckingToggle": {"toggle": None},
 }

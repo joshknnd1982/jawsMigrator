@@ -26,7 +26,7 @@ try:
 except ImportError:  # pragma: no cover
 	winreg = None
 
-from . import jawsFiles
+from . import jawsFiles, system
 
 ADDON_FOLDER_NAME = "jawsMigrator"
 CLASSIC_SPEECH_ID = "ClassicSpeech"
@@ -475,6 +475,8 @@ def sapi5Voices() -> list[dict]:
 	Voices made up at run time by a SAPI token enumerator have no registry keys, so the
 	64-bit list also comes from SAPI itself.
 	"""
+	if system.LINUX:
+		return []
 	voices: dict[str, dict] = {}
 	if winreg is not None:
 		for view, driver in ((winreg.KEY_WOW64_64KEY, "sapi5"), (winreg.KEY_WOW64_32KEY, "sapi5_32")):

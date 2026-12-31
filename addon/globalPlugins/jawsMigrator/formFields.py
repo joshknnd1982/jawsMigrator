@@ -257,9 +257,6 @@ def placeholderOf(obj):
 	name = None
 	if attributes.get(NAME_FROM) == FROM_PLACEHOLDER:
 		name = obj.name or None
-	elif LINUX and NAME_FROM not in attributes and obj.name and obj.name == getattr(obj, "placeholder", None):
-		# A browser that doesn't tell where the name comes from.
-		name = obj.name
 	placeholder = getattr(obj, "placeholder", None) or name
 	if not placeholder:
 		return None

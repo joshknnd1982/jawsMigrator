@@ -27,7 +27,7 @@ import os
 import shutil
 import tempfile
 
-from . import debugLog, jawsDetect, jawsFiles, nvdaEnv, safety, state
+from . import debugLog, jawsDetect, jawsFiles, nvdaEnv, safety, state, system
 
 #: The assistant's setting (state.json): the layer plays JAWS's sound when on, beeps when off.
 STATE_KEY = "playJawsLayerSound"
@@ -71,7 +71,7 @@ def _defaultJcf(jaws, language: str) -> jawsFiles.IniFile | None:
 	"""JAWS's Default.jcf for ``language``, the user's settings over the shared ones, or None without either."""
 	layers = []
 	for folder in (jaws.sharedLanguageDir(language), jaws.userLanguageDir(language)):
-		path = os.path.join(folder, "Default.jcf")
+		path = system.anyCase(folder, "Default.jcf")
 		if os.path.isfile(path):
 			try:
 				layers.append(jawsFiles.readIni(path, inlineComments=True))
@@ -85,7 +85,7 @@ def findSound(jaws, language: str, name: str) -> str | None:
 	if os.path.isabs(name):
 		return name if os.path.isfile(name) else None
 	for folder in (jaws.userLanguageDir(language), jaws.sharedLanguageDir(language)):
-		path = os.path.join(folder, "Sounds", name)
+		path = system.anyCase(folder, "Sounds", name)
 		if os.path.isfile(path):
 			return path
 	return None

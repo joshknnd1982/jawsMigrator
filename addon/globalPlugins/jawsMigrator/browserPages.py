@@ -111,8 +111,10 @@ PAGE_CLASSES = (
 )
 if LINUX:
 	# Linda reads them all through AT-SPI, and Chromium itself is a browser people have here.
+	from .onlinux import web
+
 	BROWSERS = BROWSERS | {"chromium"}
-	PAGE_CLASSES = (("virtualBuffers.atspi", "AtSpiBuffer"),)
+	PAGE_CLASSES = web.PAGE_CLASSES
 #: What moves browse mode's caret by a line (cursorManager.CursorManager, the Down Arrow), what moves it to the next
 #: element of a kind (browseMode.BrowseModeTreeInterceptor, the quick navigation keys) and what Tab does in browse mode
 #: (browseMode.BrowseModeDocumentTreeInterceptor). The assistant puts its own on the same classes, for the page's first

@@ -36,6 +36,8 @@ stdenvNoCC.mkDerivation {
       ./README.md
       ./addon
       ./linux
+      # The imitation of NVDA that the tests of linux/tests use.
+      ./tests/nvdaStubs.py
     ];
   };
 

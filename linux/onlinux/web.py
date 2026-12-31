@@ -18,6 +18,15 @@ TOOLKITS = frozenset((FIREFOX, CHROMIUM))
 MODULE = "virtualBuffers.atspi"
 PAGE_CLASS = "AtSpiBuffer"
 TEXT_CLASS = "AtSpiBufferTextInfo"
+#: The same for ``browserPages``, which has several on Windows.
+PAGE_CLASSES = ((MODULE, PAGE_CLASS),)
+
+
+def pageClass():
+	"""The class of Linda's browse mode of a page."""
+	import importlib
+
+	return getattr(importlib.import_module(MODULE), PAGE_CLASS)
 
 
 def textClass():
