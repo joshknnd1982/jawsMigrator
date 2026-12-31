@@ -18,8 +18,8 @@ from __future__ import annotations
 
 import wx
 
-from .. import addonUpdates, debugLog, nvdaEnv, state
-from .common import BORDER, TITLE, messageBox, postPopup, prePopup
+from .. import addonUpdates, debugLog, nvdaEnv, state, system
+from .common import BORDER, TITLE, messageBox, nameControls, postPopup, prePopup
 
 TEXT_SIZE = (620, 220)
 #: State key: the user asked not to be offered ClassicSpeech when the assistant opens.
@@ -67,6 +67,7 @@ class ClassicSpeechOfferDialog(wx.Dialog):
 		outer.Add(sizer, proportion=1, flag=wx.EXPAND | wx.ALL, border=BORDER)
 		self.SetSizerAndFit(outer)
 		self.CentreOnScreen()
+		nameControls(self)
 		self.SetEscapeId(wx.ID_CANCEL)
 		self.details.SetFocus()
 		self.details.SetInsertionPoint(0)
@@ -139,6 +140,10 @@ def offerInstall(automatic: bool = False) -> bool:
 
 	An automatic offer (as the assistant opens) is skipped once the user said not to offer it again.
 	"""
+	if system.LINUX:
+		from ..onlinux import addonsHere
+
+		return addonsHere.offerClassicSpeech(automatic)
 	if automatic and state.get(DECLINED_KEY):
 		return False
 	install, dontOffer = _ask(
@@ -159,6 +164,10 @@ def offerInstall(automatic: bool = False) -> bool:
 
 def installOrUpdate() -> bool:
 	"""Install ClassicSpeech, or update it to its newest release. Main thread. True when something was installed."""
+	if system.LINUX:
+		from ..onlinux import addonsHere
+
+		return addonsHere.installOrUpdateClassicSpeech()
 	info = nvdaEnv.classicSpeechInfo()
 	if not info.installed:
 		return offerInstall(automatic=False)

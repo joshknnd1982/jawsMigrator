@@ -17,8 +17,8 @@ import threading
 
 import wx
 
-from .. import addonUpdates, backup, classicSounds, debugLog, jawsIndex, keyPlan, migrator, nvdaEnv, safety, selection, systemCheck, voices
-from .common import BORDER, TITLE, WRAP_WIDTH, checkListClass, enableWithLabel, labeled, messageBox, openFile, readOnlyText, showText, speak
+from .. import addonUpdates, backup, classicSounds, debugLog, jawsIndex, keyPlan, migrator, nvdaEnv, safety, selection, system, systemCheck, voices
+from .common import BORDER, TITLE, WRAP_WIDTH, checkListClass, enableWithLabel, labeled, messageBox, nameControls, openFile, readOnlyText, showText, speak
 
 KEEP_VOICE_LABEL = "Don't change NVDA's synthesizer or voice"
 LEAVE_SCHEME_LABEL = "None: don't turn on a scheme, ClassicSpeech stays as it is"
@@ -149,16 +149,30 @@ class SystemPage(Page):
 	title = "System check"
 
 	def build(self, parent):
-		facts = self.wizard.facts
 		self.checks = self.labeled("&System check results:", readOnlyText)
-		self.checks.SetValue(systemCheck.checksAsText(systemCheck.runChecks(facts)))
-		candidates = facts.jawsWithSettings or facts.jaws
-		self.installations = candidates
-		self.jawsChoice = self.labeled("JAWS &version to migrate from:", wx.Choice, choices=[j.displayName + ("" if j.programInstalled else " (settings only)") for j in candidates])
+		candidates = self._findCandidates()
+		self.jawsChoice = self.labeled("JAWS &version to migrate from:", wx.Choice, choices=self._names(candidates))
 		self.jawsChoice.SetSelection(0 if candidates else wx.NOT_FOUND)
 		self.languageChoice = self.labeled("JAWS settings &language:", wx.Choice)
 		self.jawsChoice.Bind(wx.EVT_CHOICE, lambda event: self._fillLanguages())
 		self._fillLanguages()
+
+	def _findCandidates(self):
+		facts = self.wizard.facts
+		self.checks.SetValue(systemCheck.checksAsText(systemCheck.runChecks(facts)))
+		self.installations = facts.jawsWithSettings or facts.jaws
+		return self.installations
+
+	def factsChanged(self):
+		"""Only on Linux, where the step before this one chooses which JAWS settings there are."""
+		candidates = self._findCandidates()
+		self.jawsChoice.SetItems(self._names(candidates))
+		self.jawsChoice.SetSelection(0 if candidates else wx.NOT_FOUND)
+		self._fillLanguages()
+
+	@staticmethod
+	def _names(candidates):
+		return [j.displayName + ("" if j.programInstalled else " (settings only)") for j in candidates]
 
 	def _fillLanguages(self):
 		index = self.jawsChoice.GetSelection()
@@ -753,6 +767,13 @@ class AddonsPage(Page):
 	title = "Add-ons"
 
 	def build(self, parent):
+		if system.LINUX:
+			from ..onlinux import addonsHere
+
+			self.boxes, self.updates = {}, set()
+			self.text(addonsHere.INTRODUCTION, spoken=True)
+			self.about = self.labeled("&About these add-ons:", readOnlyText, value=addonsHere.about(self.wizard.facts), size=(640, 180), proportion=1)
+			return
 		self.text(
 			"ClassicSpeech and these add-ons do things NVDA does not do on its own, which JAWS users often rely on. "
 			"The assistant always gets an add-on's newest version: ClassicSpeech from its GitHub releases, the others from "
@@ -886,6 +907,12 @@ class MigrationWizard(wx.Dialog):
 		self.busy = False
 		self.migration = None
 		self.book = wx.Simplebook(self)
+		#: The step that asks where the JAWS settings are, on Linux, where there is no JAWS; None on Windows.
+		self.placePage = None
+		if system.LINUX:
+			from ..onlinux import sourcePage
+
+			self.placePage = sourcePage.PlacePage(self, self.book)
 		self.systemPage = SystemPage(self, self.book)
 		self.sourcePage = SourcePage(self, self.book)
 		self.foundPage = FoundPage(self, self.book)
@@ -914,6 +941,8 @@ class MigrationWizard(wx.Dialog):
 			self.progressPage,
 			self.donePage,
 		]
+		if self.placePage is not None:
+			self.pages.insert(0, self.placePage)
 		for page in self.pages:
 			self.book.AddPage(page, page.title)
 		self.current = 0
@@ -940,6 +969,7 @@ class MigrationWizard(wx.Dialog):
 		self.SetMinSize((min(720, width), min(520, height)))
 		self.SetSize((width, height))
 		self.CentreOnScreen()
+		nameControls(self)
 		self.nextButton.SetDefault()
 		self._show(0)
 
@@ -976,6 +1006,9 @@ class MigrationWizard(wx.Dialog):
 		self.Layout()
 		# The step's explanations are static text, which Tab never reaches, so they are said with its name.
 		intro = page.intro()
+		if system.LINUX:
+			# A step's controls are shown for the first time now, which changes their names (see onlinux/labels).
+			nameControls(self)
 		speak(f"{stepText}. {intro}" if intro else stepText)
 		wx.CallAfter(page.focus)
 
@@ -1004,6 +1037,9 @@ class MigrationWizard(wx.Dialog):
 			self.EndModal(wx.ID_OK)
 			return
 		if not page.canLeave():
+			return
+		if page is self.placePage:
+			page.useChosen()
 			return
 		if self.plan is not None:
 			page.collect(self.plan.options)

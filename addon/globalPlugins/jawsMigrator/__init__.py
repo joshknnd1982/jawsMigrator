@@ -108,6 +108,14 @@ clipboard; Shift+T connects with a link from the clipboard, and Control+T copies
 
 from __future__ import annotations
 
+from . import system
+
+if system.LINUX:
+	# Before the rest of the assistant is loaded: the parts that Linda does without get a stand-in.
+	from . import onlinux
+
+	onlinux.prepare()
+
 import functools
 import os
 import time
@@ -177,6 +185,8 @@ LAYER_COMMANDS = (
 	(("kb:control+t",), "copyRemoteLink", "Control+T", "copy the link to the current Remote Access session to the clipboard again."),
 	(("kb:shift+/", "kb:f1"), "layerHelp", "Question mark or F1", "this help."),
 )
+if system.LINUX:
+	LAYER_COMMANDS = onlinux.leftOff.layerCommands(LAYER_COMMANDS)
 
 LAYER_GESTURES = {gesture: script for gestures, script, _key, _words in LAYER_COMMANDS for gesture in gestures}
 #: The key after NVDA+Shift+J for each of the layer's commands, as the JAWS keystroke helper names it.
@@ -1536,7 +1546,13 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		try:
 			facts = self._facts()
 			description = f"Windows: {facts.windows}.\nNVDA: {facts.nvdaVersion}."
-			if not facts.jaws:
+			if system.LINUX:
+				from .onlinux import sourcePage
+
+				# JAWS is not on this computer: the first step of the assistant asks where its settings are.
+				if firstRun and not sourcePage.welcome(description):
+					return
+			elif not facts.jaws:
 				messageBox(
 					"JAWS is not installed on this computer, and no JAWS settings were found, "
 					f"so there is nothing to migrate.\n\n{description}\n\n"
@@ -1545,7 +1561,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 					wx.OK | wx.ICON_INFORMATION,
 				)
 				return
-			if not facts.installedJaws:
+			elif not facts.installedJaws:
 				versions = ", ".join(f"JAWS {jaws.version}" for jaws in facts.jaws)
 				if messageBox(
 					f"JAWS is not installed on this computer, but settings from {versions} were found.\n\n"
@@ -1578,6 +1594,9 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			wizard.runWizard(facts)
 			# A migration changes NVDA's synthesizers, profiles and add-ons; check again next time.
 			self._factsCache = None
+			if system.LINUX:
+				# The first step may have copied other JAWS settings, which the keystroke helper reads too.
+				self._keymapCache = None
 			self.applyRuntimeSettings()
 		except Exception:
 			debugLog.error("the assistant failed")
@@ -1606,6 +1625,11 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 	def _openImportSettingsNow(self):
 		try:
 			facts = self._facts()
+			if system.LINUX and not facts.jaws:
+				from .onlinux import sourcePage
+
+				messageBox(sourcePage.NO_SETTINGS, TITLE, wx.OK | wx.ICON_INFORMATION)
+				return
 			if not facts.jaws:
 				messageBox(
 					"JAWS is not installed on this computer, and no JAWS settings were found, so there is nothing to choose from.\n\n"
@@ -2389,3 +2413,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			debugLog.error("could not find the keystroke of the assistant's layer")
 			return None
 		return found[0] if found else None
+
+
+if system.LINUX:
+	onlinux.leftOff.trimPlugin(GlobalPlugin)

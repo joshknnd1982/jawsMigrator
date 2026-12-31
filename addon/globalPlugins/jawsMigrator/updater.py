@@ -33,6 +33,8 @@ import threading
 import time
 from dataclasses import dataclass
 
+from . import system
+
 API_URL = "https://api.github.com/repos/{repository}/releases/latest"
 RELEASES_URL = "https://github.com/{repository}/releases"
 DEFAULT_REPOSITORY = "joshknnd1982/jawsMigrator"
@@ -360,6 +362,11 @@ class UpdateChecker:
 		# While the offer is open, another check must not open a second one.
 		self._busy = True
 		try:
+			if system.LINUX:
+				from .onlinux import addonsHere
+
+				showUpdateOffer(f"{PRODUCT} update", summary, notes, question=addonsHere.UPDATE_BY_PACKAGE, closeLabel="&Close")
+				return
 			if not release.addonUrl:
 				showUpdateOffer(
 					f"{PRODUCT} update",

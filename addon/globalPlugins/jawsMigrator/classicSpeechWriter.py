@@ -32,7 +32,7 @@ import re
 import tempfile
 import zipfile
 
-from . import debugLog, nvdaApply, safety, schemeMap, voices, wavUtil
+from . import debugLog, nvdaApply, safety, schemeMap, system, voices, wavUtil
 
 VOICES_FORMAT = "ClassicSpeech voice profiles"
 SCHEME_FORMAT = "ClassicSpeech scheme"
@@ -91,6 +91,13 @@ class VoiceResolver:
 			variant = voices.matchVariant(self.variants, name)
 			if variant:
 				return None, variant
+		if system.LINUX:
+			from .onlinux import eloquence
+
+			# A voice of Linda's OpenEVV is a language and a person: the person in the language spoken now.
+			found = eloquence.personVoice(self.voices, name, currentVoice=self.currentVoice)
+			if found:
+				return found, None
 		if self.voices:
 			for voiceId, (displayName, _language) in self.voices.items():
 				if voices._voiceNameMatches(displayName, name):

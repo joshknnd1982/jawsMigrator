@@ -42,7 +42,7 @@ import re
 import threading
 import time
 
-from . import debugLog
+from . import debugLog, system
 
 #: The assistant's setting (state.json) that turns this on or off.
 STATE_KEY = "keepNotificationHistory"
@@ -104,12 +104,21 @@ def register() -> None:
 	"""Keep the notifications from now on."""
 	global _registered
 	_registered = True
+	if system.LINUX:
+		# The desktop's, from the session's message bus: there is no UI Automation to tell of them.
+		from .onlinux import notifications
+
+		notifications.start()
 
 
 def unregister() -> None:
 	"""Stop keeping notifications, and forget them."""
 	global _registered, _last
 	_registered = False
+	if system.LINUX:
+		from .onlinux import notifications
+
+		notifications.stop()
 	with _lock:
 		_history.clear()
 		_last = None
@@ -340,7 +349,7 @@ def _viewerClass():
 		return _viewerType
 	import wx
 
-	from .gui.common import BORDER, messageBox
+	from .gui.common import BORDER, messageBox, nameControls
 
 	class NotificationHistoryViewer(wx.Dialog):
 		"""The recent notifications, the most recent first; Enter shows one's details."""
@@ -374,6 +383,7 @@ def _viewerClass():
 			self.Bind(wx.EVT_CHAR_HOOK, self._onKey)
 			self.Bind(wx.EVT_CLOSE, self._onClose)
 			self.CentreOnScreen()
+			nameControls(self)
 
 		def showNotifications(self, notifications) -> None:
 			"""Show ``notifications``, the most recent first, on the first."""

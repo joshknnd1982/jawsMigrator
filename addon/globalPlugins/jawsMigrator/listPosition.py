@@ -31,6 +31,8 @@ assistant runs, unless it is turned off in NVDA's Settings, JAWS Migration Assis
 
 from __future__ import annotations
 
+from . import system
+
 #: The assistant's setting (state.json) that turns this on or off.
 STATE_KEY = "positionLikeJawsInExplorer"
 #: The properties that make NVDA say "3 of 3".
@@ -119,7 +121,11 @@ def _enteredItemsViewList(obj) -> str | None:
 	NVDA keeps the ancestors of the focus in ``globalVars.focusAncestors``; those from
 	``globalVars.focusDifferenceLevel`` on are the ones the focus has just entered, which NVDA says before the item.
 	"""
-	if getattr(obj, "windowClassName", None) != ITEMS_VIEW_WINDOW:
+	if system.LINUX:
+		# The file manager of the desktop, in File Explorer's place.
+		if getattr(getattr(obj, "appModule", None), "appName", None) != "caja":
+			return None
+	elif getattr(obj, "windowClassName", None) != ITEMS_VIEW_WINDOW:
 		return None
 	import globalVars
 

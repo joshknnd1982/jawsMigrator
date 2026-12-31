@@ -79,6 +79,8 @@ import os
 import threading
 import weakref
 
+from .system import LINUX
+
 #: The assistant's setting (state.json) that turns this on or off.
 STATE_KEY = "linksLikeJaws"
 #: The assistant's setting (state.json) for JAWS's list keys: each opens NVDA's Elements List on its own kind alone.
@@ -571,9 +573,27 @@ def _elementsListTree(windowHandle):
 		if not isinstance(window, browseMode.ElementsListDialog):
 			continue
 		tree = getattr(window, "tree", None)
-		if tree is not None and tree.GetHandle() == windowHandle:
+		if tree is None:
+			continue
+		if (tree is windowHandle) if LINUX else (tree.GetHandle() == windowHandle):
 			return tree
 	return None
+
+
+def _treeItemClass():
+	"""The class of an item of a tree in NVDA's own windows."""
+	if LINUX:
+		from appModules.nvda import NvdaGtkWxTreeItem
+
+		return NvdaGtkWxTreeItem
+	from NVDAObjects.IAccessible.sysTreeView32 import TreeViewItem
+
+	return TreeViewItem
+
+
+def _treeOf(obj):
+	"""What tells the tree the item ``obj`` is in: its window, or on Linux, where a control has none, the tree itself."""
+	return getattr(obj, "_tree", None) if LINUX else obj.windowHandle
 
 
 def isFlat(tree) -> bool:
@@ -602,7 +622,7 @@ def overlayClass():
 	"""NVDA's tree view item, less its level where the Elements List has no item under another."""
 	global _overlay
 	if _overlay is None:
-		from NVDAObjects.IAccessible.sysTreeView32 import TreeViewItem
+		TreeViewItem = _treeItemClass()
 
 		class ElementsListItem(TreeViewItem):
 			"""An item of NVDA's Elements List: no "level 0" where every item is at the top of the list."""
@@ -610,7 +630,7 @@ def overlayClass():
 			def _get_positionInfo(self):
 				info = super()._get_positionInfo()
 				try:
-					if "level" in info and levelSaysNothing(self.windowHandle):
+					if "level" in info and levelSaysNothing(_treeOf(self)):
 						info = {key: value for key, value in info.items() if key != "level"}
 				except Exception:
 					_failure("could not tell whether the Elements List has items under others")
@@ -625,15 +645,14 @@ def chooseOverlay(obj, clsList) -> None:
 	if not _enabled:
 		return
 	try:
-		if getattr(obj, "windowClassName", None) != TREE_CLASS:
+		if not LINUX and getattr(obj, "windowClassName", None) != TREE_CLASS:
 			return
-		from NVDAObjects.IAccessible.sysTreeView32 import TreeViewItem
-
+		TreeViewItem = _treeItemClass()
 		if not any(isinstance(cls, type) and issubclass(cls, TreeViewItem) for cls in clsList):
 			return
 		if obj.processID != os.getpid() or threading.current_thread() is not threading.main_thread():
 			return
-		if _elementsListTree(obj.windowHandle) is None:
+		if _elementsListTree(_treeOf(obj)) is None:
 			return
 		clsList.insert(0, overlayClass())
 	except Exception:

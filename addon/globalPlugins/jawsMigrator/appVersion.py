@@ -43,7 +43,7 @@ from __future__ import annotations
 
 import json
 
-from . import debugLog
+from . import debugLog, system
 
 # -- JAWS's words and rules ---------------------------------------------------------------------------------------
 
@@ -145,6 +145,10 @@ def windowsVersion(values: dict | None = None, architecture: str | None = None) 
 	System Type x64". ``values`` are the registry's (``readWindowsValues``) and ``architecture`` NVDA's name for the
 	processor, read from the computer when None."""
 	if values is None:
+		if system.LINUX:
+			from .onlinux import desktop
+
+			return desktop.systemDetails()
 		values = readWindowsValues()
 	build = str(values.get("CurrentBuild") or "")
 	major = values.get("CurrentMajorVersionNumber") or 10
@@ -188,8 +192,13 @@ def productInfo(appModule) -> tuple[str, str]:
 	"""The program's name and version as NVDA's app module has them, or its app name and nothing when it has none."""
 	name = version = ""
 	try:
-		name = str(appModule.productName or "")
-		version = str(appModule.productVersion or "")
+		if system.LINUX:
+			from .onlinux import desktop
+
+			name, version = desktop.productInfo(appModule)
+		else:
+			name = str(appModule.productName or "")
+			version = str(appModule.productVersion or "")
 	except Exception:
 		# NVDA can't read them, as for a program whose file has no version information.
 		_log().debugWarning("jawsMigrator: no product name and version for %r" % (appModule,), exc_info=True)
@@ -199,10 +208,10 @@ def productInfo(appModule) -> tuple[str, str]:
 def programVersion(appModule) -> str:
 	"""What JAWS's Insert+Control+V says once for the program of ``appModule``."""
 	appName = _appName(appModule).lower()
-	if appName in WINDOWS_PROGRAMS:
+	if appName in WINDOWS_PROGRAMS and not system.LINUX:
 		return windowsVersion()
 	name, version = productInfo(appModule)
-	office = OFFICE_PROGRAMS.get(appName)
+	office = OFFICE_PROGRAMS.get(appName) if not system.LINUX else None
 	if office:
 		name = officeName(f"Microsoft {office}", version)
 	return PRODUCT_VERSION.format(name, version or NO_VERSION)
@@ -342,7 +351,7 @@ def copyDetails(focus=None) -> bool:
 		import api
 
 		# Windows programs take \r\n as a line break; api.copyToClip checks the clipboard holds just that.
-		copied = bool(api.copyToClip(text.replace("\n", "\r\n")))
+		copied = bool(api.copyToClip(text if system.LINUX else text.replace("\n", "\r\n")))
 	except Exception:
 		debugLog.error("could not copy the version details to the clipboard")
 		copied = False

@@ -10,6 +10,8 @@ import os
 
 import wx
 
+from .. import system
+
 TITLE = "JAWS Migration Assistant"
 BORDER = 10
 TEXT_SIZE = (640, 280)
@@ -60,10 +62,23 @@ def labeled(parent, sizer, label: str, controlClass, *args, proportion: int = 0,
 	guiHelper.LabeledControlHelper, the label is made first and the control second, by
 	``controlClass(parent, *args, **kwargs)``.
 	"""
-	sizer.Add(wx.StaticText(parent, label=label), flag=wx.TOP, border=6)
+	text = wx.StaticText(parent, label=label)
+	sizer.Add(text, flag=wx.TOP, border=6)
 	control = controlClass(parent, *args, **kwargs)
+	if system.LINUX:
+		from ..onlinux import labels
+
+		labels.pair(text, control)
 	sizer.Add(control, proportion=proportion, flag=wx.EXPAND | wx.TOP, border=2)
 	return control
+
+
+def nameControls(window) -> None:
+	"""Have each control of ``window`` named after the text before it. Windows does that itself; on Linux it takes this."""
+	if system.LINUX:
+		from ..onlinux import labels
+
+		labels.watch(window)
 
 
 def enableWithLabel(control, enabled: bool = True) -> None:
@@ -98,6 +113,10 @@ def readOnlyText(parent, value: str = "", size=TEXT_SIZE):
 
 
 def openFile(path: str) -> bool:
+	if system.LINUX:
+		from ..onlinux import desktop
+
+		return desktop.openFile(path)
 	try:
 		os.startfile(path)  # noqa: S606 - opens the report in the user's browser or editor
 		return True
@@ -129,6 +148,7 @@ class TextViewer(wx.Dialog):
 		self.SetSizerAndFit(outer)
 		self.SetEscapeId(wx.ID_CLOSE)
 		self.CentreOnScreen()
+		nameControls(self)
 		self.text.SetFocus()
 		self.text.SetInsertionPoint(0)
 

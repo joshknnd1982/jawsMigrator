@@ -139,6 +139,8 @@ import threading
 import time
 from collections import namedtuple
 
+from .system import LINUX
+
 #: The assistant's setting (state.json) that turns this on or off.
 STATE_KEY = "chooseWebSuggestions"
 #: Marks the assistant's own version of NVDA's method, so another add-on's wrapper around it is recognized.
@@ -265,6 +267,13 @@ def register() -> None:
 			# above it: autoFormsMode has its own wrapper of shouldPassThrough there.
 			_replace(document, "shouldPassThrough", _decisionGuarded, inherited=True)
 			_replace(document, "_shouldSetFocusToObj", _focusGuarded)
+			if LINUX:
+				import importlib
+
+				from .onlinux import web
+
+				# Linda's pages have an activation of their own.
+				document = getattr(importlib.import_module(web.MODULE), web.PAGE_CLASS)
 			_replace(document, "_activateNVDAObject", _activationGuarded, inherited=True)
 	except Exception:
 		_failure("can't keep the focus in a field while browse mode is on its suggestion, so NVDA does as it does")
@@ -366,6 +375,11 @@ def _same(one, other) -> bool:
 			return True
 	except Exception:
 		pass
+	if LINUX:
+		from .onlinux import web
+
+		key = web.identity(one)
+		return key is not None and key == web.identity(other)
 	try:
 		window, uniqueID = one.IA2WindowHandle, one.IA2UniqueID
 		return bool(window and uniqueID) and (window, uniqueID) == (other.IA2WindowHandle, other.IA2UniqueID)
@@ -590,14 +604,14 @@ def _activationGuarded(original):
 	"""NVDA's activation of an object: a suggestion is pressed with the mouse, not sent a click alone."""
 
 	@functools.wraps(original, updated=())
-	def _activateNVDAObject(self, obj):
+	def _activateNVDAObject(self, obj, **kwargs):
 		if _enabled:
 			try:
 				if pressSuggestion(obj):
 					return
 			except Exception:
 				_failure("could not press the suggestion with the mouse, so NVDA activates it as it does")
-		return original(self, obj)
+		return original(self, obj, **kwargs)
 
 	return _mark(_activateNVDAObject, original)
 
@@ -626,6 +640,8 @@ _Area = namedtuple("_Area", "left top width height")
 
 def _scrollbarSize() -> int:
 	"""How thick a scrollbar is on this screen, in pixels, as Windows has it (more on a screen that is scaled up)."""
+	if LINUX:
+		return _SCROLLBAR
 	try:
 		import ctypes
 
@@ -848,6 +864,10 @@ def _readText(field):
 	text = _textOf(field)
 	if text is not None:
 		return text
+	if LINUX:
+		from .onlinux import web
+
+		return web.readText(field)
 	try:
 		value = field.IAccessibleObject.accValue[field.IAccessibleChildID]
 	except Exception:
@@ -879,6 +899,12 @@ def _putText(field, text) -> bool:
 
 	True once the field says it holds the text.
 	"""
+	if LINUX:
+		from .onlinux import web
+
+		if not web.putText(field, text):
+			return False
+		return _waitForText(field, lambda now: _normal(now) == _normal(text))
 	try:
 		field.IAccessibleObject.accValue[field.IAccessibleChildID] = text
 	except Exception:
@@ -926,6 +952,10 @@ def _madeAfter(field, chosen) -> bool:
 def _identity(obj):
 	"""What tells the element of a page that ``obj`` is, however many objects NVDA makes for it: its window and its unique ID within it
 	(IAccessible2), as ``_same`` uses them. None where NVDA can't say."""
+	if LINUX:
+		from .onlinux import web
+
+		return web.identity(obj)
 	try:
 		window, uniqueID = obj.IA2WindowHandle, obj.IA2UniqueID
 		return (window, uniqueID) if window and uniqueID else None
@@ -1468,7 +1498,14 @@ def chooseOverlay(obj, clsList) -> None:
 	if not _enabled:
 		return
 	try:
-		from NVDAObjects.IAccessible.ia2Web import Ia2Web
+		if LINUX:
+			from .onlinux import web
+
+			if not web.isWeb(obj):
+				return
+			Ia2Web = web.objectClass()
+		else:
+			from NVDAObjects.IAccessible.ia2Web import Ia2Web
 
 		if not any(isinstance(cls, type) and issubclass(cls, Ia2Web) for cls in clsList):
 			return

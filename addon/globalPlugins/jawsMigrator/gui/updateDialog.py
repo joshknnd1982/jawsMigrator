@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import wx
 
-from .common import BORDER, postPopup, prePopup
+from .common import BORDER, nameControls, postPopup, prePopup
 
 NOTES_SIZE = (620, 260)
 
@@ -47,6 +47,7 @@ class UpdateOfferDialog(wx.Dialog):
 		outer.Add(sizer, proportion=1, flag=wx.EXPAND | wx.ALL, border=BORDER)
 		self.SetSizerAndFit(outer)
 		self.CentreOnScreen()
+		nameControls(self)
 		self.Bind(wx.EVT_CHAR_HOOK, self._onCharHook)
 		self.notes.SetFocus()
 		self.notes.SetInsertionPoint(0)

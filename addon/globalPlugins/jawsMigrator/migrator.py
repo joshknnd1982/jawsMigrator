@@ -44,6 +44,7 @@ from . import (
 	systemCheck,
 	voices,
 )
+from .system import LINUX
 
 TARGET_PROFILE = "profile"
 TARGET_NORMAL = "normal"
@@ -346,11 +347,24 @@ _PROGRAM_NAME = re.compile(r"^[a-z0-9][^<>:\"/\\|?*!\x00-\x1f]*$", re.IGNORECASE
 
 def _windowsLibrary(name: str) -> bool:
 	"""Whether ``name`` is a part of Windows, a library such as shell32.dll, rather than a program."""
+	if LINUX:
+		from .onlinux import desktop
+
+		return name.lower() in desktop.WINDOWS_LIBRARIES
 	root = os.environ.get("SystemRoot") or os.environ.get("windir") or r"C:\Windows"
 	system = os.path.join(root, "System32")
 	if not os.path.isfile(os.path.join(system, name + ".dll")):
 		return False
 	return not any(os.path.isfile(os.path.join(folder, name + ".exe")) for folder in (system, root))
+
+
+def _namesHere(names: list) -> list:
+	"""The programs' names as the screen reader knows them on this system."""
+	if LINUX:
+		from .onlinux import desktop
+
+		return desktop.namesHere(names)
+	return names
 
 
 def appExecutables(index: jawsIndex.JawsIndex, configName: str) -> tuple[list[str], str]:
@@ -377,7 +391,7 @@ def appExecutables(index: jawsIndex.JawsIndex, configName: str) -> tuple[list[st
 			elif name.lower() not in names:
 				names.append(name.lower())
 		if names:
-			return names, ""
+			return _namesHere(names), ""
 		if libraries:
 			return [], f"JAWS uses these settings in parts of Windows ({', '.join(libraries)}), not in a program NVDA can switch profiles for"
 		return [], f"JAWS uses these settings for {', '.join(mapped)}, which NVDA does not know as programs"
@@ -388,7 +402,7 @@ def appExecutables(index: jawsIndex.JawsIndex, configName: str) -> tuple[list[st
 		return [], f"{configName} is not the name of a program, so NVDA could never switch to a profile for it"
 	if _windowsLibrary(name):
 		return [], f"{configName} is a part of Windows, not a program NVDA can switch profiles for"
-	return [name.lower()], ""
+	return _namesHere([name.lower()]), ""
 
 
 def _planProfiles(plan: MigrationPlan, index: jawsIndex.JawsIndex, facts: systemCheck.SystemFacts, options: MigrationOptions) -> list:

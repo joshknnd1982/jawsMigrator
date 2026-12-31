@@ -22,6 +22,8 @@ from __future__ import annotations
 import functools
 import os
 
+from . import system
+
 #: NVDA's sound for turning Screen Curtain off, in its ``waves`` folder.
 SCREEN_CURTAIN_OFF = "screencurtainoff.wav"
 _WRAPPED_MARK = "_jawsMigratorExitSilence"
@@ -69,6 +71,9 @@ def isScreenCurtainOffSound(fileName, wavesFolder: str) -> bool:
 	"""Whether ``fileName`` is NVDA's own Screen Curtain off sound (absolute, or relative to NVDA's folder)."""
 	if not isinstance(fileName, str) or not fileName:
 		return False
+	if system.LINUX:
+		# Linda takes its sounds from the person's sound theme or from its own folder: the name tells.
+		return os.path.basename(fileName).lower() == SCREEN_CURTAIN_OFF
 	path = fileName.replace("/", "\\")
 	if os.path.basename(path).lower() != SCREEN_CURTAIN_OFF:
 		return False

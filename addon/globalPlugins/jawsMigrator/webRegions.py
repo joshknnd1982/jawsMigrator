@@ -52,6 +52,8 @@ from __future__ import annotations
 import functools
 import threading
 
+from .system import LINUX
+
 #: The assistant's setting (state.json) that turns this on or off.
 STATE_KEY = "sayWebRegionsAsJaws"
 #: Marks what the assistant put in the place of NVDA's own, and keeps NVDA's.
@@ -156,13 +158,21 @@ def register() -> None:
 		_landmarkNames = dict(aria.landmarkRoles)
 		with _lock:
 			try:
-				from virtualBuffers.gecko_ia2 import Gecko_ia2_TextInfo
+				if LINUX:
+					from .onlinux import web
+
+					Gecko_ia2_TextInfo = web.textClass()
+				else:
+					from virtualBuffers.gecko_ia2 import Gecko_ia2_TextInfo
 
 				_replace(Gecko_ia2_TextInfo, FIELD_SPEECH, _fieldSpeechGuarded, inherited=True)
 			except ImportError:
 				_failure("NVDA has no web page text the assistant knows, so NVDA says what a page's text is in as it does")
 			try:
-				from NVDAObjects.IAccessible.ia2Web import Ia2Web
+				if LINUX:
+					Ia2Web = web.objectClass()
+				else:
+					from NVDAObjects.IAccessible.ia2Web import Ia2Web
 
 				_webObjectClass = Ia2Web
 				_replace(speech, OBJECT_PROPERTIES, _objectPropertiesGuarded)
@@ -411,6 +421,12 @@ def _fieldSpeechGuarded(original):
 		said = original(self, attrs, ancestorAttrs, fieldType, *args, **kwargs)
 		if not _enabled:
 			return said
+		if LINUX:
+			from .onlinux import web
+
+			if not web.isPage(self.obj):
+				# Linda reads a PDF reader's pages with the same class.
+				return said
 		try:
 			words = fieldWords(
 				attrs,
@@ -441,6 +457,8 @@ def objectWords(obj, said: list):
 	"""What JAWS says for a web page's landmark or grouping as the focus or where the focus is; None for NVDA's."""
 	if _webObjectClass is None or not isinstance(obj, _webObjectClass):
 		return None
+	if LINUX:
+		return _objectWordsOnLinux(obj, said)
 	landmark = getattr(obj, "landmark", None)
 	roleText = getattr(obj, "roleText", None)
 	if landmark in _landmarkNames:
@@ -449,6 +467,23 @@ def objectWords(obj, said: list):
 		return _swapped(said, roleText, jawsLandmark(landmark))
 	if obj.role == _roles.GROUPING and not roleText:
 		return _swapped(said, _roles.GROUPING.displayString, GROUP)
+	return None
+
+
+def _objectWordsOnLinux(obj, said: list):
+	"""The same for Linda, which gives a landmark of Firefox's no more words than "landmark"."""
+	from .onlinux import web
+
+	if not web.isWeb(obj):
+		return None
+	roleText = getattr(obj, "roleText", None)
+	landmark = web.landmark(obj)
+	if landmark in _landmarkNames:
+		if roleText and roleText != nvdaLandmark(landmark):
+			return None
+		return _swapped(said, roleText or obj.role.displayString, jawsLandmark(landmark))
+	if not roleText and web.isGroup(obj):
+		return _swapped(said, obj.role.displayString, GROUP)
 	return None
 
 

@@ -57,6 +57,8 @@ reloads its plugins.
 
 from __future__ import annotations
 
+from . import system
+
 #: The assistant's setting (state.json): say "Screen curtain on" when NVDA starts with the curtain on.
 STATE_KEY = "sayScreenCurtainAtStart"
 #: What NVDA says, as JAWS's ScreenShadeToggle says cmsgScreenShadeOn_L and cmsgScreenShadeOff_L (common.jsm).
@@ -136,6 +138,11 @@ def curtain():
 		import screenCurtain
 	except ImportError:
 		return None
+	if system.LINUX:
+		import platformFeatures
+
+		if not platformFeatures.isSupported(platformFeatures.Feature.SCREEN_CURTAIN):
+			return None
 	return getattr(screenCurtain, "screenCurtain", None)
 
 
@@ -274,6 +281,10 @@ def _recognizingContent() -> bool:
 		from contentRecog.recogUi import RefreshableRecogResultNVDAObject
 
 		focus = api.getFocusObject()
+		if system.LINUX:
+			from contentRecog import recogUi
+
+			return bool(recogUi._shouldBlockScreenCurtainEnable(focus))
 		return isinstance(focus, RefreshableRecogResultNVDAObject) and bool(focus.recognizer.allowAutoRefresh)
 	except Exception:
 		return False

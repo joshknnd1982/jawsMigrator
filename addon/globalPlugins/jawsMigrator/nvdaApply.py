@@ -14,7 +14,7 @@ from __future__ import annotations
 import contextlib
 import os
 
-from . import backup, nvdaEnv, safety, settingsMap
+from . import backup, nvdaEnv, safety, settingsMap, system
 
 
 def _log():
@@ -455,6 +455,9 @@ def eciRateRange(driver: str) -> tuple:
 		if isinstance(low, int) and isinstance(high, int) and not isinstance(low, bool) and high > low:
 			eciRange = (low, high)
 		multiplier = getattr(cls, "RATE_BOOST_MULTIPLIER", None)
+		if system.LINUX:
+			# Linda's OpenEVV has it beside the driver.
+			multiplier = multiplier or getattr(module, "RATE_BOOST", None)
 		if multiplier and getValue(("speech", driver, "rateBoost")) is True:
 			boost = float(multiplier)
 	except Exception:

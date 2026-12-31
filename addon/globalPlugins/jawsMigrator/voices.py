@@ -28,7 +28,7 @@ import os
 import re
 from dataclasses import dataclass, field
 
-from . import jawsFiles
+from . import jawsFiles, system
 
 #: JAWS voice contexts, in the order JAWS lists them.
 CONTEXTS = ("Global", "PCCursor", "JAWSCursor", "Keyboard", "MenuAndDialog", "Message")
@@ -779,3 +779,12 @@ def knownVoices(driver: str, sapiVoices: list, oneCoreVoices: list, speechPlatfo
 	if name == "ibmeci":
 		return {str(number): (language, language) for language, number in ECI_DIALECTS.items()}, dict(IBMTTS_VARIANTS)
 	return {}, {}
+
+
+if system.LINUX:
+	import sys
+
+	from .onlinux import eloquence
+
+	# Linda's own synthesizers, in the place of NVDA's add-ons and Windows's voices.
+	eloquence.addTo(sys.modules[__name__])

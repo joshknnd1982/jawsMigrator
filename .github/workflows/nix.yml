@@ -1,0 +1,223 @@
+# Builds the Nix package of the JAWS Migration Assistant for Linda the way Sona
+# Linux does: with the same nixpkgs commit, in Nix's sandbox (no internet during
+# the build). Then it is tried in a real Linda, Sona's screen reader, on a
+# desktop without a screen. The JAWS files in the tests are made up.
+name: Nix package
+
+on:
+  push:
+    branches: [sona-linux]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nix-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # The nixpkgs commit in github.com/sona-linux/Sona, flake.lock.
+  NIX_PATH: nixpkgs=https://github.com/NixOS/nixpkgs/archive/d4f25a3e562008648d45bcf2d70bcc7422cad84e.tar.gz
+  # The Linda in the same file.
+  LINDA_REV: ca81ee54b4737e2980b9e3a72fbac009a71bd1a2
+  # github.com/sona-linux/sona-community, whose flake.lock has a nixpkgs of its own.
+  COMMUNITY_REV: e28cb79a74ac72b3d599205abc71c68d9c1fc367
+  # Sona's own cache, which has parts of Linda.
+  SONA_CACHE: |
+    sandbox = true
+    extra-substituters = https://sonalinux.com/sona-cache
+    extra-trusted-public-keys = sona-cache-1:WsRLh2UQXZ6KZ7vphtecs3kJhcG93ymTOcyFo9JTdq0=
+    connect-timeout = 5
+
+# On the branch where the port is made, a job that fails does not fail the run,
+# which would send an e-mail each time: look at the jobs, not at the run.
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    continue-on-error: ${{ github.ref_name == 'sona-linux' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            sandbox = true
+      - name: Build
+        run: |
+          nix-build -E 'with import <nixpkgs> { }; callPackage ./package.nix { }' -o result
+          find -L result -type f | head -150
+          cat result/share/applications/*.desktop result/share/linda/setup/*.json
+          nix path-info --extra-experimental-features nix-command -Sh ./result
+      - name: Export the package and everything it needs
+        run: |
+          mkdir -p dist
+          name=$(basename "$(readlink -f result)" | cut -d- -f2-)
+          nix-store --export $(nix-store -qR ./result) | xz -T0 -6 > "dist/$name-x86_64-linux.nix-closure.xz"
+          readlink -f result > "dist/$name-x86_64-linux.store-path.txt"
+          ls -l dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nix-package
+          path: dist
+          compression-level: 0
+
+  # Sona Community's own check, with its nixpkgs, and a build with the other
+  # nixpkgs that Sona has.
+  community:
+    runs-on: ubuntu-24.04
+    continue-on-error: ${{ github.ref_name == 'sona-linux' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          repository: sona-linux/sona-community
+          ref: ${{ env.COMMUNITY_REV }}
+          path: catalog
+          persist-credentials: false
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            sandbox = true
+      - name: Sona Community's check
+        run: >-
+          python3 -u linux/tests/check_community.py catalog jawsMigrator "$GITHUB_SHA" jawsmigrator MIT
+          "$(nix-instantiate --eval --raw -E '(with import <nixpkgs> { }; callPackage ./package.nix { }).meta.description')"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Build with the two other nixpkgs
+        run: |
+          for rev in 1fbe61b5b2777efca71359c92e61e1a638760997 02a9f7a576edafdffba565cbfd9fabf5996e88f6; do
+            nix-build -E "with import (fetchTarball \"https://github.com/NixOS/nixpkgs/archive/$rev.tar.gz\") { }; callPackage ./package.nix { }" -o "result-$rev"
+          done
+
+  # The project's own tests, unchanged: on Windows as they always ran, and on
+  # Linux with what the port adds to the shared source.
+  windows:
+    runs-on: windows-2025
+    continue-on-error: ${{ github.ref_name == 'sona-linux' }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: pip install wxPython==4.2.4 requests
+      - name: The project's tests on Windows
+        run: python -m unittest discover -s tests -p "test_*.py"
+        env:
+          PYTHONUTF8: "1"
+
+  linux:
+    runs-on: ubuntu-24.04
+    continue-on-error: ${{ github.ref_name == 'sona-linux' }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: ${{ env.SONA_CACHE }}
+      - name: The project's tests with Linda's Python
+        run: |
+          nix-build '<nixpkgs>' -A xvfb-run -o xvfb
+          nix develop "github:sona-linux/linda/$LINDA_REV" -c xvfb/bin/xvfb-run -a python3 -u linux/tests/project_tests.py
+
+  # The assistant in a real, running Linda, by key presses, in Linda's own test rig.
+  linda:
+    needs: build
+    runs-on: ubuntu-24.04
+    continue-on-error: ${{ github.ref_name == 'sona-linux' }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        tests:
+          - firstStart or fromAFolder
+          - fromAZip or fromAWindowsDrive
+          - theLayer
+          - theWeb
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: addon
+      - uses: actions/checkout@v5
+        with:
+          repository: sona-linux/linda
+          ref: ${{ env.LINDA_REV }}
+          path: linda
+      - name: Let the tests' sandbox make its namespaces
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_unconfined=0 || true
+      - name: A Windows drive with a made-up JAWS on it, as Windows formats one
+        if: contains(matrix.tests, 'fromAWindowsDrive')
+        run: |
+          sudo apt-get install -y ntfs-3g
+          truncate -s 64M windows.img
+          mkntfs -F -q -L Windows windows.img
+          sudo mkdir -p /mnt/windows
+          sudo mount -t ntfs-3g -o loop,uid=$(id -u) windows.img /mnt/windows
+          python3 addon/linux/tests/madeUpJaws.py drive /mnt/windows
+          sudo umount /mnt/windows
+          sudo mount -t ntfs-3g -o loop,ro,uid=$(id -u) windows.img /mnt/windows
+          grep windows /proc/self/mountinfo
+          echo "LINDA_RIG_RO_BIND_DIRS=/mnt/windows" >> "$GITHUB_ENV"
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: ${{ env.SONA_CACHE }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: nix-package
+          path: package
+      - name: The package, as somebody who downloads it gets it
+        run: |
+          xz -dc package/*.nix-closure.xz | sudo "$(command -v nix-store)" --import > /dev/null
+          echo "PACKAGE=$(cat package/*.store-path.txt)" >> "$GITHUB_ENV"
+      - name: Make Linda ready
+        run: |
+          cd linda
+          cp ../addon/linux/tests/{lindaRig,madeUpJaws,test_jawsmigrator}.py tests/linux/
+          nix develop . -c bash -c 'meson setup build -Dcldr_data="$LINDA_NVDA_CLDR_DIR" -Dlouis_tables="$LINDA_LOUIS_TABLES_DIR" -Despeak_library="$LINDA_ESPEAK_LIB" -Despeak_data="$LINDA_ESPEAK_DATA_DIR" -Dicu_lib_dir="$LINDA_ICU_LIB_DIR" -Dmathcat_library="$LINDA_MATHCAT_LIB" -Dmathcat_data="$LINDA_MATHCAT_DIR" -Dopenevv_driver="$LINDA_OPENEVV_DRIVER_DIR" -Drig_tests=enabled && meson compile -C build'
+      - name: The assistant in Linda
+        run: |
+          cd linda
+          LINDA_RIG_WM=marco nix develop . -c bash -c 'meson devenv -C build --workdir "$PWD" tests/linux/rig env ADDON="$PACKAGE/share/linda/addons/jawsMigrator" \
+            python3 -m pytest -p no:cacheprovider -s -rA --tb=short tests/linux/test_jawsmigrator.py -k "${{ matrix.tests }}"'
+
+  # The setup window beside a running screen reader: Orca, and Linda as Sona's
+  # flake builds it (from Sona's own store of ready-built parts).
+  reader:
+    needs: build
+    runs-on: ubuntu-24.04
+    continue-on-error: ${{ github.ref_name == 'sona-linux' }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        reader: [orca, linda]
+    env:
+      SONA: github:sona-linux/Sona/15b0681236f2b74aef19e210e7ec4a5a075bd0dc
+    steps:
+      - uses: actions/checkout@v5
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: ${{ env.SONA_CACHE }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: nix-package
+          path: package
+      - name: The package, as somebody who downloads it gets it
+        run: |
+          xz -dc package/*.nix-closure.xz | sudo "$(command -v nix-store)" --import > /dev/null
+          echo "PACKAGE=$(cat package/*.store-path.txt)" >> "$GITHUB_ENV"
+      - if: matrix.reader == 'linda'
+        run: nix build -L --no-write-lock-file "$SONA#linda" -o linda
+      - name: Listen
+        timeout-minutes: 25
+        run: |
+          test -e linda && reader="$PWD/linda/bin/linda" || reader=orca
+          chmod +x linux/tests/desktop.sh linux/tests/sd_record.py
+          nix-shell linux/tests/shell.nix --run "linux/tests/desktop.sh python3 -u linux/tests/heard_setup.py ${{ matrix.reader }} $PACKAGE $reader"

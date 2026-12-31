@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import os
 
-from . import jawsDetect
+from . import jawsDetect, system
 
 
 class JawsProtectedError(OSError):
@@ -37,6 +37,11 @@ def jawsRoots() -> list[str]:
 		for root in (jawsDetect.appDataFolder(), jawsDetect.programDataFolder(), *jawsDetect.programFilesFolders()):
 			if root:
 				roots.add(_normalize(os.path.join(root, "Freedom Scientific")))
+		if system.LINUX:
+			from .onlinux import source
+
+			# Where the settings were copied from: a Windows drive, a folder or a zip file.
+			roots.update(_normalize(root) for root in source.originals())
 		try:
 			for jaws in jawsDetect.findJawsInstallations():
 				for folder in (jaws.installDir, jaws.userRoot, jaws.sharedRoot):

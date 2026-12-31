@@ -55,11 +55,15 @@ import sys
 import threading
 import time
 
+from .system import LINUX
+
 #: The assistant's setting (state.json) that turns this on or off.
 STATE_KEY = "backForwardAsJaws"
 #: The names NVDA gives the app modules of the browsers JAWS's scripts bind GoBack and GoForward in: msedge.jkm,
 #: Chrome.jkm and firefox.jkm.
 BROWSERS = frozenset(("msedge", "chrome", "firefox"))
+if LINUX:
+	BROWSERS = BROWSERS | {"chromium"}
 #: The keys: JAWS binds Alt+LeftArrow and Alt+ExtendedLeftArrow, which NVDA calls alt+leftArrow either way.
 KEYS = {"alt+leftarrow": -1, "alt+rightarrow": 1}
 #: What JAWS says: msgBack1_L and msgForward1_L in its ie.jsm, which IA2Browser.jss includes.
@@ -71,6 +75,8 @@ WAIT = 6.0
 STILL_FOR = 0.35
 #: How long after the key NVDA's focus may stay in the page you left before NVDA asks where the browser's focus is.
 STALE_AFTER = 0.8
+#: How far up a page is looked for from the focus on Linux, where browse mode has no document for it yet.
+_MOST_PARENTS = 60
 #: The Browse Mode Caret Fix add-on's module, and what it holds while it is still to put the caret back.
 CARET_FIX = "globalPlugins.browseModeCaretFix"
 CARET_FIX_PENDING = "_pendingNavigation"
@@ -348,6 +354,19 @@ def _stop(why: str) -> None:
 	_debug(f"jawsMigrator: after Back or Forward, {why}")
 
 
+def _webObject(obj) -> bool:
+	"""On Linux: whether ``obj`` is a page or something in one, whether or not browse mode has it yet."""
+	from controlTypes import Role
+
+	for _ in range(_MOST_PARENTS):
+		if obj is None:
+			return False
+		if obj.role == Role.DOCUMENT:
+			return True
+		obj = obj.parent
+	return False
+
+
 def look(pressedAt: int) -> None:
 	"""Look at the page NVDA is waiting for after Alt+Left or Alt+Right, and have NVDA read it once it is back and still,
 	unless NVDA has."""
@@ -366,6 +385,10 @@ def look(pressedAt: int) -> None:
 			_stop("the focus left the browser")
 			return
 		document = _document(focus)
+		if document is None and LINUX and now < wait.deadline and _webObject(focus):
+			# Linda makes the browse mode document of a page a moment after the focus came into it.
+			_later(pressedAt)
+			return
 		if document is None:
 			_stop("NVDA's focus is in the browser's own controls, which NVDA says as the focus moves there")
 			return

@@ -9,7 +9,7 @@ from __future__ import annotations
 import wx
 
 from .. import backup, migrator, nvdaEnv, restorePreview
-from .common import BORDER, TITLE, labeled, messageBox, openFile, postPopup, prePopup, speak
+from .common import BORDER, TITLE, labeled, messageBox, nameControls, openFile, postPopup, prePopup, speak
 
 #: The restore dialog while it is open, so asking for it again brings it forward instead of opening a second one.
 _openDialog = None
@@ -52,6 +52,7 @@ class RestoreDialog(wx.Dialog):
 		outer.Add(sizer, proportion=1, flag=wx.EXPAND | wx.ALL, border=BORDER)
 		self.SetSizerAndFit(outer)
 		self.CentreOnScreen()
+		nameControls(self)
 		self._update()
 		self.list.SetFocus()
 

@@ -32,6 +32,8 @@ import os
 import threading
 import zipfile
 
+from . import system
+
 #: The largest file GitHub attaches to an issue, in bytes.
 GITHUB_LIMIT = 25 * 1024 * 1024
 #: Windows' Documents folder (FOLDERID_Documents), where the zip file goes.
@@ -72,6 +74,9 @@ def logFiles() -> list[tuple[str, str]]:
 	if path:
 		files.append((path, "nvda.log"))
 		files.append((os.path.join(os.path.dirname(path), OLD_LOG), OLD_LOG))
+		if system.LINUX:
+			# Linda writes what Python says of a crash there.
+			files.append((os.path.join(os.path.dirname(path), "nvda_crash.log"), "nvda_crash.log"))
 	try:
 		from . import debugLog
 
@@ -86,6 +91,10 @@ def logFiles() -> list[tuple[str, str]]:
 
 def documentsFolder() -> str:
 	"""Windows' Documents folder, wherever it has been moved, as to OneDrive; the user's own folder without one."""
+	if system.LINUX:
+		from .onlinux import desktop
+
+		return desktop.documentsFolder()
 	try:
 		import shlobj
 
@@ -135,6 +144,9 @@ def describeSize(size: int) -> str:
 
 def _folderName(path: str) -> str:
 	folder = os.path.dirname(path)
+	if system.LINUX:
+		# By its own name, which the desktop gives in the person's language.
+		return os.path.basename(folder) if folder != os.path.expanduser("~") else "your home folder"
 	return "Documents" if os.path.normcase(folder) == os.path.normcase(documentsFolder()) else folder
 
 

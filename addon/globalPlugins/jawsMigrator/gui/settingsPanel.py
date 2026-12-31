@@ -57,6 +57,7 @@ from .. import (
 	trayList,
 	webRegions,
 )
+from ..system import LINUX
 from .common import checkListClass, openFile
 
 
@@ -364,7 +365,11 @@ class JawsMigratorSettingsPanel(SettingsPanel):
 		classic = nvdaEnv.classicSpeechInfo()
 		record = state.get(classicSounds.STATE_KEY) or {}
 		status = classicSounds.statusText(record)
-		if not classic.installed:
+		if LINUX and not classic.installed:
+			from ..onlinux import addonsHere
+
+			status += " JAWS sounds play through ClassicSpeech, which is not installed. " + addonsHere.HOW_TO_ADD
+		elif not classic.installed:
 			status += " JAWS sounds play through ClassicSpeech, which is not installed."
 		elif not classic.usable:
 			status += f" JAWS sounds play through ClassicSpeech, which isn't running now ({classic.describe})."
@@ -384,6 +389,8 @@ class JawsMigratorSettingsPanel(SettingsPanel):
 			self,
 			label="Update ClassicSpeec&h to its newest version..." if classic.installed else "Install ClassicSpeec&h...",
 		)
+		if LINUX:
+			installClassic.SetLabel("How to add or update ClassicSpeec&h...")
 		installClassic.Bind(wx.EVT_BUTTON, lambda event: self._run("installClassicSpeech", closeSettings=True))
 		helper.addItem(classicButtons)
 		usable = classic.installed and classic.usable
@@ -415,6 +422,10 @@ class JawsMigratorSettingsPanel(SettingsPanel):
 		report = buttons.addButton(self, label="Open the last migration re&port")
 		report.Bind(wx.EVT_BUTTON, self._onReport)
 		helper.addItem(buttons)
+		if LINUX:
+			from ..onlinux import leftOff
+
+			leftOff.hideCheckBoxes(self)
 		self._rememberShown()
 
 	def _showSleepApps(self):

@@ -20,6 +20,8 @@ import re
 import sys
 from dataclasses import dataclass, field
 
+from . import system
+
 try:
 	import winreg
 except ImportError:  # pragma: no cover - not Windows
@@ -38,11 +40,25 @@ def _environ(name: str, fallback: str = "") -> str:
 	return os.environ.get(name) or fallback
 
 
+def _fromWindows() -> bool:
+	"""On Linux there is no JAWS and no Windows: the folders are the copy the assistant's first step makes of the
+	person's Windows ones (see onlinux). The variables Windows has stay the first choice, which only tests set there."""
+	return system.LINUX and not os.environ.get("APPDATA")
+
+
 def appDataFolder() -> str:
+	if _fromWindows():
+		from .onlinux import source
+
+		return source.appDataFolder()
 	return _environ("APPDATA", os.path.expanduser(r"~\AppData\Roaming"))
 
 
 def programDataFolder() -> str:
+	if _fromWindows():
+		from .onlinux import source
+
+		return source.programDataFolder()
 	return _environ("PROGRAMDATA", r"C:\ProgramData")
 
 
@@ -52,7 +68,7 @@ def programFilesFolders() -> list[str]:
 		value = os.environ.get(name)
 		if value and value.lower() not in (f.lower() for f in folders):
 			folders.append(value)
-	if not folders:
+	if not folders and not system.LINUX:
 		folders = [r"C:\Program Files", r"C:\Program Files (x86)"]
 	return folders
 
@@ -321,6 +337,7 @@ def findJawsInstallations(
 	useRegistry: bool = True,
 ) -> list[JawsInstallation]:
 	"""Every JAWS version with a program folder, a registry entry or settings. Newest first."""
+	fromWindows = _fromWindows() and appData is None and programData is None
 	appData = appData or appDataFolder()
 	programData = programData or programDataFolder()
 	programFiles = programFiles if programFiles is not None else programFilesFolders()
@@ -388,6 +405,11 @@ def findJawsInstallations(
 		if jaws.primaryLanguage not in jaws.languages:
 			jaws.languages.insert(0, jaws.primaryLanguage)
 
+	if fromWindows:
+		from .onlinux import source
+
+		source.describePrograms(list(found.values()))
+
 	# Only keep versions with something to migrate or a program to report.
 	result = [jaws for jaws in found.values() if jaws.programInstalled or jaws.hasUserSettings or jaws.hasSharedSettings]
 	result.sort(key=lambda jaws: versionSortKey(jaws.version), reverse=True)
@@ -422,6 +444,11 @@ def detectLeasey(installations: list[JawsInstallation] | None = None, entries: l
 			info.evidence.append(f"Installed program: {name or entry.get('_key')} {entry.get('DisplayVersion') or ''}".strip())
 			if "leasey" in name.lower() and entry.get("DisplayVersion"):
 				info.version = str(entry.get("DisplayVersion"))
+	if _fromWindows():
+		from .onlinux import source
+
+		info.evidence.extend(source.leaseyEvidence())
+		info.found = bool(info.evidence)
 	roots = [appDataFolder(), programDataFolder(), _environ("LOCALAPPDATA"), *programFilesFolders()]
 	for root in roots:
 		if not root:
@@ -462,6 +489,10 @@ def _walk(root: str, maxDepth: int = 4):
 
 def windowsVersionDescription() -> str:
 	"""A readable Windows version, such as ``Windows 11 25H2 (10.0.26200) workstation``."""
+	if system.LINUX:
+		from .onlinux import desktop
+
+		return desktop.systemDescription()
 	try:
 		import winVersion
 

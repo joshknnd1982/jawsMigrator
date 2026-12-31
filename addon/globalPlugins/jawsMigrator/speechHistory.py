@@ -52,7 +52,7 @@ from __future__ import annotations
 
 import collections
 
-from . import debugLog, speechQueue
+from . import debugLog, speechQueue, system
 
 #: The assistant's setting (state.json) that turns this on or off; JAWS's [Options] SpeechHistory.
 STATE_KEY = "keepSpeechHistory"
@@ -218,7 +218,7 @@ def copyAndSay() -> bool:
 		_say(EMPTY)
 		return False
 	# Windows programs take \r\n as a line break; api.copyToClip checks the clipboard holds just that.
-	if not _copy(text("\r\n")):
+	if not _copy(text("\n" if system.LINUX else "\r\n")):
 		_say(NOT_COPIED)
 		return False
 	_say(COPIED)
@@ -330,7 +330,7 @@ def chooseOverlay(obj, clsList) -> None:
 	if windowHandle is None:
 		return
 	try:
-		handle = getattr(obj, "windowHandle", None)
+		handle = _handleOnLinux(obj, clsList) if system.LINUX else getattr(obj, "windowHandle", None)
 		if handle is None or handle not in (windowHandle, textHandle):
 			return
 		# Told by the classes NVDA chose, not by the object's role: NVDA would go on using a property read before the
@@ -345,6 +345,23 @@ def chooseOverlay(obj, clsList) -> None:
 		clsList.insert(0, textClass if handle == textHandle else windowClass)
 	except Exception:
 		_failure("could not tell whether an object is the Speech History window's")
+
+
+def _handleOnLinux(obj, clsList):
+	"""The handle of the Speech History window or of its text box, when ``obj`` is that. Objects have no window handles
+	on Linux: the text box is the one with the focus, and the window has its title."""
+	import globalVars
+
+	viewer = _viewer
+	if viewer is None or getattr(obj, "processID", None) != globalVars.appPid:
+		return None
+	import wx
+	from editableText import EditableText
+
+	windowHandle, textHandle = _viewerHandles
+	if any(isinstance(cls, type) and issubclass(cls, EditableText) for cls in clsList):
+		return textHandle if wx.Window.FindFocus() is viewer.text else None
+	return windowHandle if getattr(obj, "name", None) == viewer.GetTitle() else None
 
 
 def _focusLossCommand(obj):
@@ -415,7 +432,7 @@ def _viewerClass():
 		return _viewerType
 	import wx
 
-	from .gui.common import BORDER, readOnlyText
+	from .gui.common import BORDER, nameControls, readOnlyText
 
 	class SpeechHistoryViewer(wx.Dialog):
 		"""What NVDA said, one line each, the oldest first, with the caret on the most recent line."""
@@ -445,6 +462,7 @@ def _viewerClass():
 			self.Bind(wx.EVT_ACTIVATE, self._onActivate)
 			self.Bind(wx.EVT_CLOSE, self._onClose)
 			self.CentreOnScreen()
+			nameControls(self)
 			self.showText(value)
 
 		def showText(self, value: str) -> None:
@@ -463,7 +481,7 @@ def _viewerClass():
 			value = self.text.GetValue()
 			if not value:
 				_say(EMPTY)
-			elif _copy("\r\n".join(value.splitlines())):
+			elif _copy(("\n" if system.LINUX else "\r\n").join(value.splitlines())):
 				_say(COPIED)
 			else:
 				_say(NOT_COPIED)

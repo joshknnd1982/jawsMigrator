@@ -19,7 +19,7 @@ from __future__ import annotations
 import wx
 
 from .. import debugLog, quickSettings
-from .common import BORDER, TEXT_SIZE, labeled, mainFrame, postPopup, prePopup, readOnlyText, speak
+from .common import BORDER, TEXT_SIZE, labeled, mainFrame, nameControls, postPopup, prePopup, readOnlyText, speak
 
 #: The height, in lines, of the box that says what a setting does in NVDA.
 EFFECT_SIZE = (TEXT_SIZE[0], 70)
@@ -70,6 +70,7 @@ class QuickSettingsDialog(wx.Dialog):
 		self.SetSizerAndFit(outer)
 		self.SetEscapeId(wx.ID_CANCEL)
 		self.CentreOnScreen()
+		nameControls(self)
 		self._fillTree("")
 		self.tree.SetFocus()
 

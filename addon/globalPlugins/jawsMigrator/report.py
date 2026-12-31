@@ -16,7 +16,7 @@ import datetime
 import html
 import os
 
-from . import jawsIndex, keyPlan, managers, safety, settingsMap, voices
+from . import jawsIndex, keyPlan, managers, safety, settingsMap, system, voices
 
 
 def _e(text) -> str:
@@ -65,6 +65,11 @@ def build(plan, result) -> tuple[str, str]:
 	b.heading(1, "JAWS Migration Assistant report")
 	b.paragraph(f"Created {datetime.datetime.now().strftime('%Y-%m-%d %H:%M')} on {facts.windows}, NVDA {facts.nvdaVersion}.")
 	b.paragraph(f"Migrated from {index.jaws.displayName}, language {options.language}, {jawsIndex.SOURCE_LABELS.get(options.scope, options.scope)}.")
+	if system.LINUX:
+		from .onlinux import source
+
+		if source.describe():
+			b.paragraph(f"The JAWS settings came from {source.describe()}. The files there were only read.")
 	target = f'the NVDA configuration profile "{options.profileName}"' if options.target == "profile" else "NVDA's normal configuration"
 	b.paragraph(f"The settings were to go into {target}." if undone else f"Settings were written to {target}.")
 	if result.error:
@@ -144,6 +149,11 @@ def build(plan, result) -> tuple[str, str]:
 					f'Profile "{profileName}" ({count} settings) does not turn on by itself: NVDA already turns on another profile '
 					"in its program, or the trigger could not be saved (the messages say which). Turn it on by hand if you want it." + then,
 				)
+		if system.LINUX and result.appProfiles:
+			b.paragraph(
+				"The programs have the names they have on Windows. A profile turns on here in the program with the same name, as in "
+				"Firefox, Chrome, Thunderbird or LibreOffice. The others are for programs that only Windows has.",
+			)
 		for configName, why in plan.appSkipped.items():
 			b.paragraph(f"JAWS settings for {configName} were not made into an NVDA profile: {why}.")
 		if options.sleepApps and undone:
@@ -301,16 +311,21 @@ def build(plan, result) -> tuple[str, str]:
 		b.paragraph(f"Files found: {counts.get(manager.id, 0)}.")
 
 	# Add-ons: ClassicSpeech and the recommended ones, always at their newest versions.
-	from . import addonUpdates
+	if system.LINUX:
+		from .onlinux import addonsHere
 
-	b.heading(2, "Add-ons")
-	b.paragraph(
-		"The assistant installs the newest version of each add-on you choose, and updates the ones you have: "
-		"ClassicSpeech from its GitHub releases, the others from the NVDA Add-on Store.",
-	)
-	for addon in addonUpdates.neededAddons():
-		chosen = addon.addonId in options.addonsToInstall
-		b.paragraph(f"{addon.name}: {addon.why} " + ("You chose to install it, or to update it to its newest version." if chosen else f"If it is not installed: {addon.ifNotInstalled}"))
+		addonsHere.report(b, facts)
+	else:
+		from . import addonUpdates
+
+		b.heading(2, "Add-ons")
+		b.paragraph(
+			"The assistant installs the newest version of each add-on you choose, and updates the ones you have: "
+			"ClassicSpeech from its GitHub releases, the others from the NVDA Add-on Store.",
+		)
+		for addon in addonUpdates.neededAddons():
+			chosen = addon.addonId in options.addonsToInstall
+			b.paragraph(f"{addon.name}: {addon.why} " + ("You chose to install it, or to update it to its newest version." if chosen else f"If it is not installed: {addon.ifNotInstalled}"))
 
 	# Index summary
 	b.heading(2, "Index of JAWS settings")

@@ -79,6 +79,7 @@ import importlib
 import threading
 
 from . import speechQueue
+from .system import LINUX
 
 #: The assistant's setting (state.json) that turns this on or off.
 STATE_KEY = "sayBrowserPagesAsJaws"
@@ -108,6 +109,10 @@ PAGE_CLASSES = (
 	("NVDAObjects.IAccessible.chromium", "ChromeVBuf"),
 	("NVDAObjects.UIA.chromium", "ChromiumUIATreeInterceptor"),
 )
+if LINUX:
+	# Linda reads them all through AT-SPI, and Chromium itself is a browser people have here.
+	BROWSERS = BROWSERS | {"chromium"}
+	PAGE_CLASSES = (("virtualBuffers.atspi", "AtSpiBuffer"),)
 #: What moves browse mode's caret by a line (cursorManager.CursorManager, the Down Arrow), what moves it to the next
 #: element of a kind (browseMode.BrowseModeTreeInterceptor, the quick navigation keys) and what Tab does in browse mode
 #: (browseMode.BrowseModeDocumentTreeInterceptor). The assistant puts its own on the same classes, for the page's first
@@ -301,6 +306,8 @@ def kindOf(obj, reason) -> str | None:
 	if not inBrowser(obj):
 		return None
 	role = obj.role
+	if LINUX and getattr(obj, "atspiRole", None) == "frame":
+		return WINDOW if reason in (_focus, _focusEntered) and obj.name else None
 	if role == _windowRole:
 		if reason in (_focus, _focusEntered) and str(getattr(obj, "windowClassName", "")).startswith(WINDOW_CLASS) and obj.name:
 			return WINDOW
@@ -486,14 +493,22 @@ def _addGainFocus(owner) -> bool:
 	current = vars(owner).get(GAIN_FOCUS)
 	if _isOurs(current):
 		return True
-	if current is not None:
+	if current is not None and not LINUX:
 		# The class has one of its own (another add-on's): the page's first line is said as it says it.
 		_debug(f"jawsMigrator: {getattr(owner, '__name__', owner)} has its own {GAIN_FOCUS}, so a page's first line is said as before")
 		return False
-	installed = _gainFocusGuarded(owner)
+	installed = _gainFocusGuarded(owner, current)
 	setattr(owner, GAIN_FOCUS, installed)
-	_replaced.append((owner, GAIN_FOCUS, installed, None))
+	_replaced.append((owner, GAIN_FOCUS, installed, current))
 	return True
+
+
+def _before(owner, name: str, own, page):
+	"""What ``page`` does without the assistant for ``name``: what ``owner`` had of its own (as Linda's class has on
+	Linux), or what the class it comes from does."""
+	if own is not None:
+		return functools.partial(own, page)
+	return getattr(super(owner, page), name)
 
 
 def _addFirstLineKeys(owner) -> None:
@@ -503,12 +518,12 @@ def _addFirstLineKeys(owner) -> None:
 		current = vars(owner).get(name)
 		if _isOurs(current):
 			continue
-		if current is not None or not callable(getattr(owner, name, None)):
+		if (current is not None and not LINUX) or not callable(getattr(owner, name, None)):
 			_debug(f"jawsMigrator: {getattr(owner, '__name__', owner)} has its own {name}, or none, so it is as before")
 			continue
-		installed = guarded(owner)
+		installed = guarded(owner, current)
 		setattr(owner, name, installed)
-		_replaced.append((owner, name, installed, None))
+		_replaced.append((owner, name, installed, current))
 
 
 def isFirstLine(page, info, args: tuple, kwargs: dict) -> bool:
@@ -558,11 +573,11 @@ def _firstLineHeldBack(page, held: list):
 			speech.speakTextInfo = current
 
 
-def _gainFocusGuarded(owner):
+def _gainFocusGuarded(owner, own=None):
 	"""NVDA's browse mode coming into an Edge or Chrome page: the first time, the page's title without its first line."""
 
 	def event_treeInterceptor_gainFocus(self, *args, **kwargs):
-		base = getattr(super(owner, self), GAIN_FOCUS)
+		base = _before(owner, GAIN_FOCUS, own, self)
 		if not _enabled or getattr(self, "_hadFirstGainFocus", True):
 			return base(*args, **kwargs)
 		held = []
@@ -648,12 +663,12 @@ def _firstOfKind(page, itemType):
 		return None
 
 
-def _caretMovementGuarded(owner):
+def _caretMovementGuarded(owner, own=None):
 	"""Browse mode's caret movement: the Down Arrow on the first line NVDA held back says that line, as JAWS's goes from
 	the title to it; anything else as NVDA has it."""
 
 	def _caretMovementScriptHelper(self, gesture, unit, direction=None, *args, **kwargs):
-		base = getattr(super(owner, self), CARET_MOVEMENT)
+		base = _before(owner, CARET_MOVEMENT, own, self)
 		start = unsaidFirstLine(self) if _enabled else None
 		if start is None:
 			return base(gesture, unit, direction, *args, **kwargs)
@@ -679,12 +694,12 @@ def _caretMovementGuarded(owner):
 	return _caretMovementScriptHelper
 
 
-def _quickNavGuarded(owner):
+def _quickNavGuarded(owner, own=None):
 	"""Browse mode's quick navigation: from the first line NVDA held back, an element that starts where the caret is is
 	the next one, as it is for JAWS, whose cursor is on the title above it; anything else as NVDA has it."""
 
 	def _quickNavScript(self, gesture, itemType, direction, *args, **kwargs):
-		base = getattr(super(owner, self), QUICK_NAV)
+		base = _before(owner, QUICK_NAV, own, self)
 		start = unsaidFirstLine(self) if _enabled else None
 		if start is None:
 			return base(gesture, itemType, direction, *args, **kwargs)
@@ -709,12 +724,12 @@ def _quickNavGuarded(owner):
 	return _quickNavScript
 
 
-def _tabGuarded(owner):
+def _tabGuarded(owner, own=None):
 	"""Browse mode's Tab: from the first line NVDA held back, an element that can take the focus and starts where the
 	caret is gets it, as it does for JAWS, whose cursor is on the title above it; anything else as NVDA has it."""
 
 	def _tabOverride(self, direction, *args, **kwargs):
-		base = getattr(super(owner, self), TAB)
+		base = _before(owner, TAB, own, self)
 		start = unsaidFirstLine(self) if _enabled else None
 		if start is None:
 			return base(direction, *args, **kwargs)

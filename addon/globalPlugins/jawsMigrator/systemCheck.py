@@ -19,7 +19,7 @@ import os
 import platform
 from dataclasses import dataclass, field
 
-from . import jawsDetect, nvdaEnv
+from . import jawsDetect, nvdaEnv, system
 
 OK = "ok"
 NOTE = "note"
@@ -92,7 +92,8 @@ class SystemFacts:
 
 def windowsArchitecture() -> str:
 	machine = (os.environ.get("PROCESSOR_ARCHITEW6432") or os.environ.get("PROCESSOR_ARCHITECTURE") or platform.machine() or "").upper()
-	return {"AMD64": "64-bit (x64)", "ARM64": "64-bit (ARM64)", "X86": "32-bit (x86)"}.get(machine, machine or "unknown")
+	names = {"AMD64": "64-bit (x64)", "ARM64": "64-bit (ARM64)", "X86": "32-bit (x86)", "X86_64": "64-bit (x64)", "AARCH64": "64-bit (ARM64)"}
+	return names.get(machine, machine or "unknown")
 
 
 def gatherFacts(includeVoices: bool = True) -> SystemFacts:
@@ -105,7 +106,8 @@ def gatherFacts(includeVoices: bool = True) -> SystemFacts:
 	facts.appData = jawsDetect.appDataFolder()
 	facts.nvdaVersion = nvdaEnv.nvdaVersion()
 	facts.nvdaVersionTuple = nvdaEnv.nvdaVersionTuple()
-	facts.nvdaInstalled = nvdaEnv.isInstalledCopy()
+	# Linda has no portable copies.
+	facts.nvdaInstalled = nvdaEnv.isInstalledCopy() or system.LINUX
 	facts.nvdaAppX = nvdaEnv.isAppX()
 	facts.nvdaSecure = nvdaEnv.isSecureMode()
 	facts.configDir = nvdaEnv.configDir()
@@ -267,6 +269,14 @@ def runChecks(facts: SystemFacts, profileName: str = "JAWS settings") -> list[Ch
 						f"You can choose which one to migrate: {languages}.",
 					),
 				)
+		if system.LINUX:
+			from .onlinux import source
+
+			if source.describe():
+				add(Check(OK, "The assistant reads a copy of your JAWS settings", f"It came from {source.describe()}. The files there were only read."))
+			skipped = source.skipped()
+			if skipped:
+				add(Check(NOTE, f"{len(skipped)} JAWS files could not be copied", "\n    ".join(skipped[:10]) + ("" if len(skipped) <= 10 else f"\n    and {len(skipped) - 10} more")))
 		if len(facts.jaws) > 1:
 			add(Check(NOTE, "More than one JAWS version was found", "The newest is selected; you can choose another."))
 		if facts.jawsRunning:

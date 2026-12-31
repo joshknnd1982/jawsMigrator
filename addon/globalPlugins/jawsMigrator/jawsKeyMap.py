@@ -52,6 +52,8 @@ Limitations:
   most others (find, table navigation, quick navigation, refresh) work in browse mode documents.
 """
 
+from .system import LINUX
+
 # Tokens that mean "the screen reader key" when used as a modifier. JAWSKey is Insert in the desktop
 # layout and CapsLock in the laptop layout. Insert and CapsLock can also be written explicitly.
 # NumInsert and ExtInsert are the numpad and extended Insert keys from JAWS's [Modifiers] section.
@@ -1202,6 +1204,12 @@ COMMAND_KEY_TARGETS = {
 # NVDA's editable text versions of commands (editableText.EditableText's caret_nextSentence...) are not
 # usable here: they send the pressed keystroke on to the application (see SENDS_KEYSTROKE_CLASSES).
 ADDITIONAL_TARGETS = {}
+
+if LINUX:
+	# NVDA commands that only Windows has are taken out, so that the report lists their JAWS commands.
+	from .onlinux import notHere
+
+	notHere.commands(SCRIPT_MAP)
 
 # NVDA commands whose own keystroke a JAWS keystroke takes even when NVDA's keystrokes are kept, once the same plan gives
 # the command a JAWS keystroke of its own in that NVDA keyboard layout (see keyPlan.planKeys). NVDA's quit is NVDA+Q,

@@ -37,6 +37,8 @@ import functools
 import threading
 import weakref
 
+from .system import LINUX
+
 #: The assistant's setting (state.json) that turns this on or off.
 STATE_KEY = "sayFormFieldsAsJaws"
 #: Marks what the assistant put in the place of NVDA's own, and keeps NVDA's.
@@ -245,12 +247,19 @@ def placeholderOf(obj):
 	if obj.role != _editRole:
 		return None
 	attributes = getattr(obj, "IA2Attributes", None)
+	if LINUX:
+		from .onlinux import web
+
+		attributes = web.attributes(obj)
 	if not isinstance(attributes, dict):
 		# Not a web page's object (IAccessible2: Edge, Chrome, Firefox), where JAWS's IA2Browser.jss speaks.
 		return None
 	name = None
 	if attributes.get(NAME_FROM) == FROM_PLACEHOLDER:
 		name = obj.name or None
+	elif LINUX and NAME_FROM not in attributes and obj.name and obj.name == getattr(obj, "placeholder", None):
+		# A browser that doesn't tell where the name comes from.
+		name = obj.name
 	placeholder = getattr(obj, "placeholder", None) or name
 	if not placeholder:
 		return None

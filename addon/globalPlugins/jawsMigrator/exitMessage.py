@@ -40,6 +40,8 @@ from __future__ import annotations
 import functools
 import threading
 
+from . import system
+
 #: The assistant's setting (state.json) that turns this on or off; JAWS's JAWS Messages at the user's verbosity level.
 STATE_KEY = "sayUnloadingNvda"
 #: True once the assistant looked at JAWS's settings for a migration made before 1.37, or a migration set STATE_KEY.
@@ -235,6 +237,12 @@ def _whyNotSaid() -> str | None:
 			return "NVDA restarts"
 	except Exception:
 		pass
+	if system.LINUX:
+		from linuxPlatform import quitSignals
+
+		if quitSignals._received:
+			# As Windows ends NVDA when it shuts down: there is no time for a message.
+			return "the session ends, or another copy of NVDA takes over"
 	import wx
 
 	app = wx.GetApp()

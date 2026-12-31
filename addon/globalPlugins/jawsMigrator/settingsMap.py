@@ -27,7 +27,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from . import exitMessage, jawsFiles, outlookMessages, speechHistory
+from . import exitMessage, jawsFiles, outlookMessages, speechHistory, system
 
 NVDA = "nvda"
 CLASSIC_SPEECH = "classicSpeech"
@@ -707,6 +707,10 @@ def mapSettings(
 
 	# -- everything else ---------------------------------------------------------------------
 	_collectNotMigrated(source, result, isApplication)
+	if system.LINUX:
+		from .onlinux import notHere
+
+		notHere.settings(result)
 	return result
 
 
@@ -732,6 +736,10 @@ def mapOutlookSettings(user: jawsFiles.IniFile | None, shared: jawsFiles.IniFile
 			f"Read an Outlook message from the top when it opens: {'on' if value else 'off'}, as JAWS's \"Messages Automatically Read\"",
 			f"{where} {OUTLOOK_JCF}, [NonJCFOptions] MessageSayAllVerbosity={raw}",
 		)
+		if system.LINUX:
+			from .onlinux import notHere
+
+			notHere.settings(result)
 		return
 
 

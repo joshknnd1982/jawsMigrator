@@ -19,7 +19,7 @@ import weakref
 import wx
 
 from .. import debugLog, jawsIndex, migrator, selection
-from .common import BORDER, TITLE, checkListClass, enableWithLabel, messageBox, speak
+from .common import BORDER, TITLE, checkListClass, enableWithLabel, messageBox, nameControls, speak
 
 EVERYTHING = "everything"
 
@@ -106,6 +106,7 @@ class ImportSettingsDialog(wx.Dialog):
 		self.SetSizerAndFit(outer)
 		self.SetMinSize((700, 560))
 		self.CentreOnScreen()
+		nameControls(self)
 
 		self.category.Bind(wx.EVT_CHOICE, lambda event: self._fill())
 		self.list.Bind(wx.EVT_CHECKLISTBOX, self._onCheck)
