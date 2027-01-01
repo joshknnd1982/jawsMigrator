@@ -53,6 +53,13 @@ class SlowDrives(unittest.TestCase):
 	"""Linda says nothing while the assistant waits for the drives, so it waits only for a moment."""
 
 	def setUp(self):
+		try:
+			importlib.import_module("wx")
+		except ImportError:
+			# The package is built without it, and what is tried here asks it for nothing but CallAfter.
+			absent = mock.patch.dict(sys.modules, {"wx": mock.MagicMock()})
+			absent.start()
+			self.addCleanup(absent.stop)
 		self.page = importlib.import_module("jawsMigrator.onlinux.sourcePage")
 		self.answer, self.late = threading.Event(), []
 		for what in (
