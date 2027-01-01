@@ -428,8 +428,9 @@ class TheLogSaysWhatHappenedTest(UndoTestCase):
 			self.press("downArrow")
 			self.advance(1.0)
 		text = "\n".join(logged.output)
-		self.assertIn(f"the suggestion {self.name(3)!r} was chosen, and Control+Z puts back {TYPED!r}", text)
-		self.assertIn(f"Control+Z took the choice back: the field holds {TYPED!r} again", text)
+		self.assertIn(f"the suggestion {self.name(3)!r} was chosen, and Control+Z puts back what was typed", text)
+		self.assertIn("Control+Z took the choice back: the field holds what was typed again", text)
+		self.assertNotIn(f"puts back {TYPED!r}", text, "what somebody types isn't written into a log")
 		self.assertIn("the page's suggestions were back", text)
 
 	def test_a_key_that_found_the_text_changed_is_logged(self):

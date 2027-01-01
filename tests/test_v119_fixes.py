@@ -704,25 +704,27 @@ class TypingTests(unittest.TestCase):
 		lost = [line for line in lines if "never typed" in line]
 		self.assertEqual(
 			[line.split(", pressed")[0] for line in lost],
-			["jawsMigrator: notepad never typed 's'", "jawsMigrator: notepad never typed 's'", "jawsMigrator: notepad never typed 'a'", "jawsMigrator: notepad never typed 'e'", "jawsMigrator: notepad never typed ' '"],
+			["jawsMigrator: notepad never typed a character"] * 5,
 			"Notepad typed \"meg\" for \"message\", then a space: s, s, a and e are missing, and NVDA heard no space",
 		)
-		self.assertTrue(lost[0].endswith("; it typed 'g', pressed after it"), lost[0])
-		self.assertIn("jawsMigrator: notepad typed 'u' 2621 ms after the key", lines)
+		self.assertTrue(lost[0].endswith("; it typed one that was pressed after it"), lost[0])
+		self.assertIn("jawsMigrator: notepad typed a character 2621 ms after the key", lines)
 		first = next(line for line in lines if "hasn't typed" in line)
 		self.assertTrue(
-			first.startswith("jawsMigrator: notepad hasn't typed 'o', pressed 1248 ms ago, 'u', pressed 1040 ms ago, 't', pressed 848 ms ago; NVDA's main thread was busy in:\n  at "),
+			first.startswith("jawsMigrator: notepad hasn't typed a character, pressed 1248 ms ago, a character, pressed 1040 ms ago, a character, pressed 848 ms ago; NVDA's main thread was busy in:\n  at "),
 			first,
 		)
 		self.assertIn("  at replay (", first, "where the main thread was")
 		self.assertEqual(list(typingWatch._waiting), [])
+		typedOnes = {repr(character) for _at, _what, character in TESTERS_TYPING if character}
+		self.assertFalse([line for line in lines if any(one in line for one in typedOnes)], "what somebody types isn't written into a log")
 
 	def test_theMainThreadIdle(self):
 		self.asleep = True
 		with self.assertLogs("nvda", level="DEBUG") as logs:
 			self.press(0.0, key("s"))
 			self.press(0.7, key("o"))
-		self.assertEqual(self.lines(logs), ["jawsMigrator: notepad hasn't typed 's', pressed 700 ms ago; NVDA's main thread was idle, waiting for something to do"])
+		self.assertEqual(self.lines(logs), ["jawsMigrator: notepad hasn't typed a character, pressed 700 ms ago; NVDA's main thread was idle, waiting for something to do"])
 
 	def test_whereTheMainThreadIsOnceASecond(self):
 		with self.assertLogs("nvda", level="DEBUG") as logs:

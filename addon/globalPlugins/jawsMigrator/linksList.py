@@ -384,7 +384,7 @@ def _scriptGuarded(original):
 			return None
 		if kind is not None:
 			_opening = (_reference(self), kind)
-			_log().debug(f"jawsMigrator: {_keyName(gesture)} is JAWS's key for its {TITLES.get(kind)}, so NVDA's Elements List opens on {kind} alone")
+			_log().debug(f"jawsMigrator: the key pressed is JAWS's key for its {TITLES.get(kind)}, so NVDA's Elements List opens on {kind} alone")
 		return original(self, gesture, *args, **kwargs)
 
 	setattr(script_elementsList, MARK, _TOKEN)

@@ -11,6 +11,8 @@ import os
 import struct
 import sys
 import tempfile
+import threading
+import time
 import types
 import unittest
 from pathlib import Path
@@ -45,6 +47,45 @@ def notify(program, replaces, title, text) -> bytes:
 			data = value.encode("utf-8")
 			body += struct.pack("<I", len(data)) + data + b"\0"
 	return body
+
+
+class SlowDrives(unittest.TestCase):
+	"""Linda says nothing while the assistant waits for the drives, so it waits only for a moment."""
+
+	def setUp(self):
+		self.page = importlib.import_module("jawsMigrator.onlinux.sourcePage")
+		self.answer, self.late = threading.Event(), []
+		for what in (
+			mock.patch.object(self.page.windowsFiles, "copyAsPlace", lambda folder: None),
+			mock.patch.object(self.page.windowsFiles, "drives", self.drives),
+			mock.patch.object(self.page.nvdaEnv, "addonDataDir", lambda: "", create=True),
+			mock.patch.object(self.page.wx, "CallAfter", lambda what, *given: what(*given), create=True),
+		):
+			what.start()
+			self.addCleanup(what.stop)
+		self.addCleanup(self.answer.set)
+
+	def drives(self):
+		self.answer.wait(20)
+		return [("/media/windows", ["JAWS 2026"]), ("/media/empty", [])]
+
+	def test_a_drive_that_answers_at_once(self):
+		self.answer.set()
+		found = self.page.look(self.late.append)
+		self.assertEqual((found.places, found.without, found.slow), (["JAWS 2026"], ["/media/empty"], False))
+		self.assertEqual(self.late, [])
+
+	def test_a_drive_that_sleeps(self):
+		began = time.monotonic()
+		found = self.page.look(self.late.append)
+		self.assertLess(time.monotonic() - began, 1.5)
+		self.assertEqual((found.places, found.without, found.slow), ([], [], True))
+		self.answer.set()
+		for _ in range(100):
+			if self.late:
+				break
+			time.sleep(0.05)
+		self.assertEqual([(late.places, late.without, late.slow) for late in self.late], [(["JAWS 2026"], ["/media/empty"], False)])
 
 
 class Notifications(unittest.TestCase):

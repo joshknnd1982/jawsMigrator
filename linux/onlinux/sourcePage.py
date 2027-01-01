@@ -21,8 +21,9 @@ from ..gui.common import TITLE, enableWithLabel, messageBox, readOnlyText, speak
 from ..gui.wizard import Page
 from . import windowsFiles
 
-#: The longest the assistant waits for the drives as it opens, in seconds: one that sleeps or is broken can take long.
-LONGEST_LOOK = 15
+#: How long the assistant waits for the drives as it opens, in seconds. Linda says nothing and takes no key in that time. A
+#: drive that sleeps or is broken can take much longer: what is on it is added when it has answered.
+LONGEST_LOOK = 0.5
 
 INTRODUCTION = (
 	"There is no JAWS for Linux, so your settings come from Windows. They are only read there. A copy of them goes into "
@@ -68,29 +69,39 @@ class Found:
 		self.slow = False
 
 
-def look() -> Found:
-	"""The copy made the last time and the Windows drives. Waits for the drives, but not without end."""
-	found = Found()
+def look(late) -> Found:
+	"""The copy made the last time and the Windows drives. Where a drive is slow, ``late`` gets it all when the drive has answered."""
 	copy = windowsFiles.copyAsPlace(nvdaEnv.addonDataDir())
-	if copy is not None:
-		found.places.append(copy)
-	drives: list = []
+	lock, answers, waiting = threading.Lock(), [], [True]
+
+	def found(slow=False) -> Found:
+		result = Found()
+		result.slow = slow
+		if copy is not None:
+			result.places.append(copy)
+		for folder, places in answers[0] if answers else ():
+			result.places.extend(places)
+			if not places:
+				result.without.append(folder)
+		return result
 
 	def work():
 		try:
-			drives.extend(windowsFiles.drives())
+			drives = list(windowsFiles.drives())
 		except Exception:
 			debugLog.error("the Windows drives could not be looked at")
+			drives = []
+		with lock:
+			answers.append(drives)
+			if not waiting:
+				wx.CallAfter(late, found())
 
 	thread = threading.Thread(target=work, name="jawsMigratorDrives", daemon=True)
 	thread.start()
 	thread.join(LONGEST_LOOK)
-	found.slow = thread.is_alive()
-	for folder, places in list(drives):
-		found.places.extend(places)
-		if not places:
-			found.without.append(folder)
-	return found
+	with lock:
+		waiting.clear()
+		return found(slow=not answers)
 
 
 class PlacePage(Page):
@@ -107,7 +118,7 @@ class PlacePage(Page):
 			button.Bind(wx.EVT_BUTTON, action)
 			row.Add(button, flag=wx.RIGHT, border=6)
 		self.box.Add(row, flag=wx.TOP, border=6)
-		self._show(look())
+		self._show(look(self._late))
 
 	# -- what is listed ------------------------------------------------------------------
 
@@ -115,7 +126,7 @@ class PlacePage(Page):
 		self._fill(found.places)
 		lines = []
 		if found.slow:
-			lines.append("A drive did not answer yet. Press Look again in a while.")
+			lines.append("A drive did not answer yet. You hear when it does, and what is on it is added to the list then.")
 		for folder in found.without:
 			lines.append(f"There are no JAWS settings on the Windows drive {folder}.")
 		if not found.places and not found.without and not found.slow:
@@ -129,6 +140,21 @@ class PlacePage(Page):
 		if places:
 			self.list.SetSelection(0)
 		enableWithLabel(self.list, bool(places))
+
+	def _late(self, found: Found) -> None:
+		"""A slow drive has answered. The focus stays where it is, and so does the choice in the list."""
+		if not self or not self.list:
+			return
+		index, before = self.list.GetSelection(), self.places
+		chosen = before[index].describe() if 0 <= index < len(before) else None
+		there = {place.describe() for place in found.places}
+		found.places = [place for place in before if place.describe() not in there] + found.places
+		self._show(found)
+		names = [place.describe() for place in self.places]
+		if chosen in names:
+			self.list.SetSelection(names.index(chosen))
+		new = len(names) - len(before)
+		speak(f"The drive has answered. {new} more found, {len(names)} in the list." if new > 0 else "The drive has answered. There are no JAWS settings on it.")
 
 	def _add(self, places: list) -> None:
 		"""Places from a chosen folder or zip file go to the top."""
@@ -150,8 +176,9 @@ class PlacePage(Page):
 		if self.wizard.busy:
 			return
 		speak("Looking for Windows drives")
-		self._show(look())
-		speak(f"{len(self.places)} found" if self.places else "No JAWS settings were found")
+		found = look(self._late)
+		self._show(found)
+		speak("A drive did not answer yet. You hear when it does." if found.slow else f"{len(self.places)} found" if self.places else "No JAWS settings were found")
 		self.focus()
 
 	def _chooseFolder(self, event):
