@@ -904,7 +904,7 @@ def _rememberChoice(field, typed, text) -> None:
 			return
 		_chosen = _Choice(field, typed, text, time.monotonic(), before)
 		_log().debug(
-			f"jawsMigrator: the suggestion {text!r} was chosen, and Control+Z puts back {typed!r}"
+			f"jawsMigrator: the suggestion {text!r} was chosen, and Control+Z puts back what was typed"
 			+ (f", and then the choice before it ({before.text!r})" if before is not None else "")
 		)
 	except Exception:
@@ -1075,13 +1075,13 @@ def _undoChoice(gesture):
 				earlier = _canGoBack(choice, field)
 				ui.message(_undoneWords(choice, field, earlier))
 				_log().debug(
-					f"jawsMigrator: Control+Z took the choice back: the field holds {choice.typed!r} again"
+					"jawsMigrator: Control+Z took the choice back: the field holds what was typed again"
 					+ (f" and has the focus, which the page had moved to {box!r}" if beside else "")
 					+ (f"; Control+Z again takes back the choice before it, {choice.before.text!r}" if earlier else "")
 				)
 			else:
 				ui.message("Can't put back what you typed")
-				_log().debug(f"jawsMigrator: Control+Z could not put {choice.typed!r} back in the field")
+				_log().debug("jawsMigrator: Control+Z could not put what was typed back in the field")
 			return
 		_log().debug("jawsMigrator: Control+Z goes on as NVDA has it: nothing was chosen, or the focus is not where the choice was made")
 		_passOn(gesture)

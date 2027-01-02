@@ -15,7 +15,7 @@ Before anything changes, NVDA's settings, every add-on and the add-ons' own sett
 
 JAWS itself is never changed. The assistant only reads JAWS files. It never writes to, updates, reconfigures or uninstalls JAWS. When the migration is finished, it tells you that you can uninstall JAWS yourself if you want to.
 
-- Version: 1.63
+- Version: 1.64
 - Requires: NVDA 2026.1 or later (tested with NVDA 2026.2) on Windows 10 22H2 or Windows 11
 - Works with: JAWS 18 and later, in any JAWS language, including settings left behind by an uninstalled JAWS
 - License: MIT License
@@ -24,6 +24,7 @@ JAWS itself is never changed. The assistant only reads JAWS files. It never writ
 
 - [What it does](#what-it-does)
 - [Installing](#installing)
+- [What's new in 1.64](#whats-new-in-164)
 - [What's new in 1.63](#whats-new-in-163)
 - [What's new in 1.62](#whats-new-in-162)
 - [What's new in 1.61](#whats-new-in-161)
@@ -115,10 +116,20 @@ JAWS itself is never changed. The assistant only reads JAWS files. It never writ
 
 ## Installing
 
-1. Download `jawsMigrator-1.63.nvda-addon` from the [releases page](https://github.com/joshknnd1982/jawsMigrator/releases).
+1. Download `jawsMigrator-1.64.nvda-addon` from the [releases page](https://github.com/joshknnd1982/jawsMigrator/releases).
 2. Press Enter on the file. NVDA asks you to confirm, installs the add-on and offers to restart.
 3. A few seconds after NVDA starts, the assistant checks the computer once and offers to migrate. After that it only runs when you ask.
 4. If [ClassicSpeech](#classicspeech) is not installed, the assistant offers to install it, in a dialog you can read line by line. It downloads ClassicSpeech's newest release from GitHub. If you install it, restart NVDA and open the assistant again, so your JAWS schemes, voice aliases and sounds can come over too. You can say not to be asked again, and install it later from the NVDA menu, Tools, JAWS Migration Assistant, Install or update ClassicSpeech.
+
+## What's new in 1.64
+
+What you type stays out of the assistant's lines in the logs. A log is often sent to somebody else, so it should not hold what you typed.
+
+- **What was written before.** With NVDA's log level set to debug, the assistant wrote a letter there when a program was slow to type it or never typed it, and it wrote the text you had typed in a field of a web page when you chose a suggestion or took the choice back with Control+Z. When you let go of Insert before the next key, the JAWS keystroke helper wrote the name of that key into the assistant's own debug log, at any log level.
+- **What is written now.** The same lines, without the letters, the text and the key. They still say which program was slow and by how much, so typing problems can be found as before.
+- **What NVDA itself writes.** With its log level at debug, or at input/output, NVDA's own log still has every key you press and everything NVDA says. That is how NVDA works, with or without the assistant. The name of a suggestion you choose is also still written at debug. So don't type a password while NVDA logs at these levels, if you mean to send the log to somebody.
+- **Logs you have already.** They are not changed. The assistant's own debug log can hold single key names from the keystroke helper, and no typed text.
+- **What was tested.** The tests of these log lines now ask for the new words, and check that nothing typed is in them. The whole suite was run with Python 3.14. One test fails, in 1.63 too, and only when its whole file is run (`test_another_message_asks_again` in tests/test_v126_outlookOpen.py): it is about the number of items NVDA says for a list in an Outlook message. Only log lines changed in this version, so it was not tried again in a running NVDA.
 
 ## What's new in 1.63
 
@@ -1258,7 +1269,7 @@ To send NVDA's log, press NVDA+Shift+J, then L, right after the problem, or choo
 
 To find the log yourself, press Windows+R, type `%temp%` and press Enter. NVDA's log is `nvda.log` in that folder. After NVDA has restarted or stopped unexpectedly, the log from before is `nvda-old.log`. Attach the file itself rather than copying it out of the Log Viewer: selecting all of a very long log in the Log Viewer (NVDA menu, Tools, View log) can freeze NVDA for seconds at each key press, because NVDA reads the selection to announce it, and the Log Viewer is part of NVDA. NVDA starts a new log each time it starts, so restart NVDA just before you show the problem, and the log stays short.
 
-When letters go missing as you type, or NVDA doesn't say them, save the log with NVDA+Shift+J, then L, right after it happens, before you type anything about it. Don't type into a log you saved, or into any very large document, to describe the problem: in Windows 11's Notepad, that is where a tester's letters went missing. When NVDA logs at its debug level, the assistant notes there each key a program you type in was slow to type ("jawsMigrator: notepad typed 's' 1240 ms after the key"), each one it never typed ("jawsMigrator: notepad never typed 's'"), and what NVDA was doing meanwhile, which shows whether NVDA or the program held the typing up.
+When letters go missing as you type, or NVDA doesn't say them, save the log with NVDA+Shift+J, then L, right after it happens, before you type anything about it. Don't type into a log you saved, or into any very large document, to describe the problem: in Windows 11's Notepad, that is where a tester's letters went missing. When NVDA logs at its debug level, the assistant notes there each key a program you type in was slow to type ("jawsMigrator: notepad typed a character 1240 ms after the key"), each one it never typed ("jawsMigrator: notepad never typed a character"), and what NVDA was doing meanwhile, which shows whether NVDA or the program held the typing up. Since 1.64 it doesn't write which character it was.
 
 When NVDA says a word wrongly, save the log right after NVDA has said it. NVDA's log shows the text NVDA was given to say ("Speaking [...]") before its speech dictionaries changed it. When NVDA logs at its debug level, the assistant notes there each dictionary rule that changed it, with the rule's comment, which for a rule from JAWS names the file and line it came from: `jawsMigrator: speech dictionary rules change 'the word job': 'Job' -> 'jobe' (default dictionary: From JAWS shared Theophilos.jdf, line 40)`.
 

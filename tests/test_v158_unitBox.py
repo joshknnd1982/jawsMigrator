@@ -897,7 +897,8 @@ class TheLogSaysWhatHappenedTest(UnitTestCase):
 			self.inUnitBox()
 			self.undo()
 		text = "\n".join(logged.output)
-		self.assertIn(f"Control+Z took the choice back: the field holds {TYPED!r} again and has the focus, which the page had moved to 'Enter Unit Label'", text)
+		self.assertIn("Control+Z took the choice back: the field holds what was typed again and has the focus, which the page had moved to 'Enter Unit Label'", text)
+		self.assertNotIn(TYPED, text)
 
 	def test_something_typed_in_the_unit_box_is_logged(self):
 		self.inUnitBox()

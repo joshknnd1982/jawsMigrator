@@ -377,14 +377,14 @@ class TheLogSaysWhatHappenedTest(HistoryTestCase):
 	def test_the_choice_before_is_in_the_log(self):
 		with self.assertLogs("nvda", level="DEBUG") as logged:
 			self.chooseUnit(2)
-		self.assertIn(f"the suggestion 'APT 2' was chosen, and Control+Z puts back '', and then the choice before it ({self.name(3)!r})", "\n".join(logged.output))
+		self.assertIn(f"the suggestion 'APT 2' was chosen, and Control+Z puts back what was typed, and then the choice before it ({self.name(3)!r})", "\n".join(logged.output))
 
 	def test_the_taking_back_says_the_earlier_choice_can_be_taken_back(self):
 		self.chooseUnit(2)
 		with self.assertLogs("nvda", level="DEBUG") as logged:
 			self.undo()
 		text = "\n".join(logged.output)
-		self.assertIn("Control+Z took the choice back: the field holds '' again", text)
+		self.assertIn("Control+Z took the choice back: the field holds what was typed again", text)
 		self.assertIn(f"Control+Z again takes back the choice before it, {self.name(3)!r}", text)
 
 	def test_the_taking_back_of_the_address_says_nothing_of_an_earlier_one(self):

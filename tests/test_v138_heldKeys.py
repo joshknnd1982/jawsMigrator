@@ -124,7 +124,7 @@ class KeystrokeHelperTests(unittest.TestCase):
 			"You let go of Insert before you pressed space, so NVDA got space by itself. For Insert+space, hold Insert "
 			"down while you press space. " + SPACE_ALONE,
 		)
-		self.assertEqual(self.notes, ["the JAWS keystroke helper got space after Insert was let go"])
+		self.assertEqual(self.notes, ["the JAWS keystroke helper got a key after Insert was let go"])
 
 	def test_insertHeldWithSpace(self):
 		# Held, Windows repeats it as it stays down.

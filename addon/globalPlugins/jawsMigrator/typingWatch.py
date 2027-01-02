@@ -219,10 +219,10 @@ def _review(now: float) -> None:
 				late.append((entry, waited))
 	log = _log()
 	for (pressed, character, program, _reported), waited in lost:
-		log.debug(f"jawsMigrator: {program} never typed {character!r}, pressed {waited * 1000:.0f} ms ago")
+		log.debug(f"jawsMigrator: {program} never typed a character, pressed {waited * 1000:.0f} ms ago")
 	if not late:
 		return
-	message = ", ".join(f"{character!r}, pressed {waited * 1000:.0f} ms ago" for (pressed, character, program, _reported), waited in late)
+	message = ", ".join(f"a character, pressed {waited * 1000:.0f} ms ago" for (pressed, character, program, _reported), waited in late)
 	program = late[0][0][2]
 	if now - _lastStack >= STACK_EVERY:
 		_lastStack = now
@@ -248,11 +248,11 @@ def typed(character: str) -> None:
 		for skippedPressed, skippedCharacter, skippedProgram, _skippedReported in skipped:
 			# Typed in order: one pressed before this that isn't typed yet never will be.
 			log.debug(
-				f"jawsMigrator: {skippedProgram} never typed {skippedCharacter!r}, pressed {(now - skippedPressed) * 1000:.0f} ms ago; "
-				f"it typed {character!r}, pressed after it",
+				f"jawsMigrator: {skippedProgram} never typed a character, pressed {(now - skippedPressed) * 1000:.0f} ms ago; "
+				"it typed one that was pressed after it",
 			)
 		waited = now - pressed
 		if waited >= LATE:
-			log.debug(f"jawsMigrator: {program} typed {character!r} {waited * 1000:.0f} ms after the key")
+			log.debug(f"jawsMigrator: {program} typed a character {waited * 1000:.0f} ms after the key")
 	except Exception:
 		_failure("could not match a typed character with its key")

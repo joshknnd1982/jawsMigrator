@@ -2337,7 +2337,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		parts = []
 		if letGo:
 			parts.append(f"You let go of {letGo} before you pressed {keyName}, so NVDA got {keyName} by itself. For {letGo}+{keyName}, hold {letGo} down while you press {keyName}.")
-			debugLog.note(f"the JAWS keystroke helper got {keyName} after {letGo} was let go")
+			debugLog.note(f"the JAWS keystroke helper got a key after {letGo} was let go")
 		if layerStart:
 			# JAWS's key map has only the keys after it, such as Insert+Space&H.
 			parts.append(f"In JAWS, {layerStart} starts a layered keystroke: you press it, then another key.")
